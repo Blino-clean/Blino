@@ -1,0 +1,31 @@
+{
+  "cli": {
+    "version": ">= 10.0.0"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": { "simulator": true }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "android": { "buildType": "aab" },
+      "ios": { "distribution": "store" }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "WSTAW_APPLE_ID",
+        "ascAppId": "WSTAW_APP_STORE_CONNECT_ID"
+      },
+      "android": {
+        "serviceAccountKeyPath": "./google-service-account.json"
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Blino — Sprzątaczki",
+    "slug": "blino-cleaner",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#059669"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "pl.blino.cleaner",
+      "buildNumber": "1"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#059669"
+      },
+      "package": "pl.blino.cleaner",
+      "versionCode": 1,
+      "permissions": []
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "blino-cleaner",
+    "extra": {
+      "eas": {
+        "projectId": "WSTAW_EAS_PROJECT_ID_CLEANER"
+      }
+    }
+  }
+}

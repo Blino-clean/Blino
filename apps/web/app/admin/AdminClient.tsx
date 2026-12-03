@@ -1,0 +1,699 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { getSupabaseClient } from '../../lib/supabase-client';
+
+type Booking = {
+  id: string;
+  service_type: string;
+  scheduled_date: string;
+  scheduled_time: string;
+  duration_hours: number;
+  total_price: number;
+  cleaner_price: number;
+  status: string;
+  created_at: string;
+  address_snapshot: Record<string, string>;
+  client: { id: string; full_name: string; phone: string } | null;
+  cleaner: { id: string; full_name: string } | null;
+};
+
+type Cleaner = {
+  id: string;
+  full_name: string;
+  phone: string;
+  city: string;
+  is_active: boolean;
+  created_at: string;
+};
+
+type Stats = {
+  monthRevenue: number;
+  monthPayout: number;
+  monthCommission: number;
+  todayCount: number;
+};
+
+const SERVICE_LABELS: Record<string, string> = {
+  standard: 'Standardowe',
+  deep: 'Gruntowne',
+  airbnb: 'Airbnb',
+  move_in_out: 'Przeprowadzka',
+};
+
+const STATUS_LABELS: Record<string, { label: string; color: string }> = {
+  pending_payment: { label: 'Oczekuje płatności', color: 'bg-amber-100 text-amber-800' },
+  paid:            { label: 'Opłacone',            color: 'bg-blue-100 text-blue-800' },
+  assigned:        { label: 'Przypisane',           color: 'bg-blue-100 text-blue-800' },
+  confirmed:       { label: 'Potwierdzone',         color: 'bg-green-100 text-green-800' },
+  in_progress:     { label: 'W trakcie',            color: 'bg-purple-100 text-purple-800' },
+  completed:       { label: 'Ukończone',            color: 'bg-slate-100 text-slate-700' },
+  cancelled:       { label: 'Anulowane',            color: 'bg-red-100 text-red-700' },
+  refunded:        { label: 'Zwrócone',             color: 'bg-slate-100 text-slate-500' },
+};
+
+function fmt(n: number) {
+  return n.toFixed(2).replace('.', ',') + ' zł';
+}
+
+function fmtDate(d: string) {
+  return new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: '2-digit' });
+}
+
+export default function AdminClient({
+  profile, bookings, cleaners, stats,
+}: {
+  profile: { full_name: string; role: string } | null;
+  bookings: Booking[];
+  cleaners: Cleaner[];
+  stats: Stats;
+}) {
+  const router = useRouter();
+  const supabase = getSupabaseClient();
+  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages'>('bookings');
+  const [grantPkgClient, setGrantPkgClient] = useState('');
+  const [grantPkgType, setGrantPkgType] = useState('pkg_5');
+  const [grantPkgNote, setGrantPkgNote] = useState('');
+  const [grantingPkg, setGrantingPkg] = useState(false);
+  const [grantPkgMsg, setGrantPkgMsg] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    router.push('/login');
+  }
+
+  // Filtered bookings
+  const filteredBookings = bookings.filter(b => {
+    if (statusFilter && b.status !== statusFilter) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      return (
+        b.client?.full_name?.toLowerCase().includes(q) ||
+        b.cleaner?.full_name?.toLowerCase().includes(q) ||
+        b.address_snapshot?.city?.toLowerCase().includes(q) ||
+        b.id.includes(q)
+      );
+    }
+    return true;
+  });
+
+  // Finance breakdown by cleaner
+  const cleanerFinance = cleaners.map(c => {
+    const done = bookings.filter(b => b.cleaner?.id === c.id && b.status === 'completed');
+    return {
+      ...c,
+      completedCount: done.length,
+      totalEarned: done.reduce((s, b) => s + (b.cleaner_price ?? 0), 0),
+    };
+  }).sort((a, b) => b.totalEarned - a.totalEarned);
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+
+      {/* Header */}
+      <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl font-black text-blue-600 tracking-tight">blino</span>
+            <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">
+              {profile?.role === 'owner' ? 'Owner' : 'Manager'}
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-slate-500 hidden sm:block">{profile?.full_name}</span>
+            <div className="relative">
+              <button
+                onClick={() => setMenuOpen(o => !o)}
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center"
+              >
+                {profile?.full_name?.[0]?.toUpperCase() ?? 'A'}
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-40 bg-white rounded-xl shadow-lg border border-slate-100 py-1 text-sm">
+                  <button
+                    onClick={handleLogout}
+                    className="block w-full text-left px-4 py-2 text-red-600 hover:bg-red-50"
+                  >
+                    Wyloguj
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+        {/* KPI cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <KpiCard label="Zlecenia dziś" value={String(stats.todayCount)} sub="zaplanowane" />
+          <KpiCard label="Przychód (mies.)" value={fmt(stats.monthRevenue)} sub="wszystkie statusy" color="blue" />
+          <KpiCard label="Wypłaty (mies.)" value={fmt(stats.monthPayout)} sub="ukończone" color="orange" />
+          <KpiCard label="Prowizja (mies.)" value={fmt(stats.monthCommission)} sub="18% Blino" color="green" />
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
+          {(['bookings', 'cleaners', 'finance', 'packages'] as const).map(t => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`flex-shrink-0 px-3 py-2 text-xs font-semibold rounded-lg transition-all ${
+                tab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : '🎁 Pakiety'}
+            </button>
+          ))}
+        </div>
+
+        {/* BOOKINGS TAB */}
+        {tab === 'bookings' && (
+          <div className="space-y-4">
+            {/* Filters */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="search"
+                placeholder="Szukaj klienta, sprzątaczki, miasto..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="input-field flex-1 text-sm"
+              />
+              <select
+                value={statusFilter}
+                onChange={e => setStatusFilter(e.target.value)}
+                className="input-field sm:w-48 text-sm"
+              >
+                <option value="">Wszystkie statusy</option>
+                {Object.entries(STATUS_LABELS).map(([v, { label }]) => (
+                  <option key={v} value={v}>{label}</option>
+                ))}
+              </select>
+            </div>
+
+            <p className="text-xs text-slate-400">{filteredBookings.length} zleceń</p>
+
+            {/* Table — desktop */}
+            <div className="hidden sm:block card overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 border-b border-slate-100">
+                  <tr>
+                    {['Data', 'Klient', 'Usługa', 'Sprzątaczka', 'Kwota', 'Status', ''].map(h => (
+                      <th key={h} className="text-left text-xs font-semibold text-slate-500 px-4 py-3">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {filteredBookings.map(b => {
+                    const s = STATUS_LABELS[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+                    return (
+                      <tr key={b.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <p className="font-medium text-slate-800">{fmtDate(b.scheduled_date)}</p>
+                          <p className="text-xs text-slate-400">{b.scheduled_time}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-slate-800">{b.client?.full_name ?? '—'}</p>
+                          {b.client?.phone && <p className="text-xs text-slate-400">{b.client.phone}</p>}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {SERVICE_LABELS[b.service_type] ?? b.service_type}
+                          <p className="text-xs text-slate-400">{b.duration_hours}h</p>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {b.cleaner?.full_name ?? <span className="text-slate-300 italic">nieprzypisana</span>}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-800">
+                          {fmt(b.total_price)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`text-xs font-semibold px-2 py-1 rounded-full ${s.color}`}>{s.label}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            onClick={() => setSelectedBooking(b)}
+                            className="text-xs text-blue-600 font-semibold hover:text-blue-700"
+                          >
+                            Zarządzaj
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {filteredBookings.length === 0 && (
+                <div className="text-center py-10 text-slate-400 text-sm">Brak wyników.</div>
+              )}
+            </div>
+
+            {/* Cards — mobile */}
+            <div className="sm:hidden space-y-3">
+              {filteredBookings.map(b => {
+                const s = STATUS_LABELS[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+                return (
+                  <div key={b.id} className="card p-4" onClick={() => setSelectedBooking(b)}>
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <p className="font-semibold text-slate-800 text-sm">{b.client?.full_name}</p>
+                        <p className="text-xs text-slate-400">{fmtDate(b.scheduled_date)} · {b.scheduled_time}</p>
+                      </div>
+                      <span className={`text-xs font-semibold px-2 py-1 rounded-full ${s.color}`}>{s.label}</span>
+                    </div>
+                    <div className="flex justify-between text-xs text-slate-500">
+                      <span>{SERVICE_LABELS[b.service_type]} · {b.duration_hours}h</span>
+                      <span className="font-bold text-slate-800">{fmt(b.total_price)}</span>
+                    </div>
+                    {b.cleaner && <p className="text-xs text-slate-400 mt-1">🧹 {b.cleaner.full_name}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* CLEANERS TAB */}
+        {tab === 'cleaners' && (
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <p className="text-sm text-slate-500">{cleaners.length} sprzątaczek</p>
+            </div>
+            {cleaners.map(c => (
+              <CleanerRow key={c.id} cleaner={c} bookings={bookings} supabase={supabase} onRefresh={() => router.refresh()} />
+            ))}
+          </div>
+        )}
+
+        {/* FINANCE TAB */}
+        {tab === 'finance' && (
+          <div className="space-y-5">
+            {/* Monthly summary */}
+            <div className="card p-5">
+              <h3 className="font-bold text-slate-800 mb-4">Ten miesiąc — podsumowanie</h3>
+              <div className="space-y-3">
+                <FinRow label="Przychód brutto" value={fmt(stats.monthRevenue)} />
+                <FinRow label="Wypłaty sprzątaczek (82%)" value={fmt(stats.monthPayout)} color="text-orange-600" />
+                <FinRow label="Prowizja Blino (18%)" value={fmt(stats.monthCommission)} color="text-green-600" bold />
+              </div>
+            </div>
+
+            {/* Per-cleaner breakdown */}
+            <div className="card overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100">
+                <h3 className="font-bold text-slate-800">Rozliczenie sprzątaczek</h3>
+                <p className="text-xs text-slate-400 mt-0.5">tylko zlecenia ukończone</p>
+              </div>
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50">
+                  <tr>
+                    {['Sprzątaczka', 'Zlecenia', 'Zarobek (82%)'].map(h => (
+                      <th key={h} className="text-left text-xs font-semibold text-slate-500 px-5 py-3">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {cleanerFinance.map(c => (
+                    <tr key={c.id} className={!c.is_active ? 'opacity-40' : ''}>
+                      <td className="px-5 py-3">
+                        <p className="font-medium text-slate-800">{c.full_name}</p>
+                        {!c.is_active && <span className="text-xs text-slate-400">nieaktywna</span>}
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">{c.completedCount}</td>
+                      <td className="px-5 py-3 font-bold text-slate-800">{fmt(c.totalEarned)}</td>
+                    </tr>
+                  ))}
+                  {cleanerFinance.length === 0 && (
+                    <tr><td colSpan={3} className="px-5 py-6 text-center text-slate-400 text-sm">Brak danych.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+        {/* PACKAGES TAB */}
+        {tab === 'packages' && (
+          <div className="space-y-5">
+            <div className="card p-5">
+              <h3 className="font-bold text-slate-800 mb-1">Przyznaj pakiet klientowi</h3>
+              <p className="text-xs text-slate-400 mb-4">
+                Użyj do: darmowe sprzątanie jako rekompensata, nagroda lojalnościowa, pakiet testowy.
+              </p>
+
+              {grantPkgMsg && (
+                <div className={`text-sm rounded-xl px-4 py-3 mb-4 ${
+                  grantPkgMsg.startsWith('✅') ? 'bg-green-50 border border-green-200 text-green-800' : 'bg-red-50 border border-red-200 text-red-800'
+                }`}>
+                  {grantPkgMsg}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    UUID klienta (z tabeli profiles)
+                  </label>
+                  <input
+                    type="text"
+                    value={grantPkgClient}
+                    onChange={e => setGrantPkgClient(e.target.value)}
+                    placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                    className="input-field text-sm font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Pakiet</label>
+                  <select
+                    value={grantPkgType}
+                    onChange={e => setGrantPkgType(e.target.value)}
+                    className="input-field text-sm"
+                  >
+                    <option value="pkg_5">Pakiet 5 sprzątań (214 zł/szt.)</option>
+                    <option value="pkg_10">Pakiet 10 sprzątań (207 zł/szt.)</option>
+                    <option value="pkg_20">Pakiet 20 sprzątań (200 zł/szt.)</option>
+                    <option value="pkg_comp">Darmowe sprzątanie jako rekompensata (1 szt., 0 zł)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Notatka (opcjonalnie)</label>
+                  <input
+                    type="text"
+                    value={grantPkgNote}
+                    onChange={e => setGrantPkgNote(e.target.value)}
+                    placeholder="np. rekompensata za opóźnienie"
+                    className="input-field text-sm"
+                  />
+                </div>
+
+                <button
+                  disabled={grantingPkg || !grantPkgClient.trim()}
+                  onClick={async () => {
+                    setGrantingPkg(true);
+                    setGrantPkgMsg('');
+
+                    const PKG_DEFS: Record<string, { cleanings: number; price: number; total: number }> = {
+                      pkg_5:   { cleanings: 5,  price: 214, total: 1070 },
+                      pkg_10:  { cleanings: 10, price: 207, total: 2070 },
+                      pkg_20:  { cleanings: 20, price: 200, total: 4000 },
+                      pkg_comp:{ cleanings: 1,  price: 0,   total: 0    },
+                    };
+                    const def = PKG_DEFS[grantPkgType] ?? PKG_DEFS['pkg_5'];
+
+                    const { error } = await supabase.from('client_packages').insert({
+                      client_id:       grantPkgClient.trim(),
+                      package_def_id:  grantPkgType === 'pkg_comp' ? 'pkg_5' : grantPkgType,
+                      total_cleanings: def.cleanings,
+                      used_cleanings:  0,
+                      price_each:      def.price,
+                      total_paid:      def.total,
+                      status:          'active',
+                      notes:           grantPkgNote || (grantPkgType === 'pkg_comp' ? 'Darmowe sprzątanie — rekompensata' : '[manager grant]'),
+                    });
+
+                    setGrantingPkg(false);
+                    if (error) {
+                      setGrantPkgMsg(`❌ Błąd: ${error.message}`);
+                    } else {
+                      setGrantPkgMsg(`✅ Pakiet przyznany! (${def.cleanings} sprzątań dla klienta ${grantPkgClient.substring(0,8)}...)`);
+                      setGrantPkgClient('');
+                      setGrantPkgNote('');
+                    }
+                  }}
+                  className="btn-primary disabled:opacity-50 text-sm"
+                >
+                  {grantingPkg ? 'Przyznawanie...' : 'Przyznaj pakiet'}
+                </button>
+              </div>
+            </div>
+
+            {/* Info box */}
+            <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-xs text-blue-700 space-y-1">
+              <p className="font-semibold text-blue-800">Jak znaleźć UUID klienta?</p>
+              <p>Supabase Dashboard → Table Editor → profiles → wyszukaj po nazwisku lub emailu → skopiuj kolumnę id</p>
+            </div>
+          </div>
+        )}
+
+      </div>
+
+      {/* Booking management modal */}
+      {selectedBooking && (
+        <BookingModal
+          booking={selectedBooking}
+          cleaners={cleaners}
+          supabase={supabase}
+          onClose={() => setSelectedBooking(null)}
+          onRefresh={() => { setSelectedBooking(null); router.refresh(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────── Sub-components ───────────────────────────
+
+function KpiCard({ label, value, sub, color = 'default' }: {
+  label: string; value: string; sub: string; color?: string;
+}) {
+  const colorMap: Record<string, string> = {
+    default: 'text-slate-800',
+    blue:    'text-blue-600',
+    orange:  'text-orange-500',
+    green:   'text-green-600',
+  };
+  return (
+    <div className="card p-4">
+      <p className="text-xs text-slate-500 mb-1">{label}</p>
+      <p className={`text-xl font-black ${colorMap[color]}`}>{value}</p>
+      <p className="text-xs text-slate-400 mt-0.5">{sub}</p>
+    </div>
+  );
+}
+
+function FinRow({ label, value, color = 'text-slate-800', bold = false }: {
+  label: string; value: string; color?: string; bold?: boolean;
+}) {
+  return (
+    <div className={`flex justify-between items-center ${bold ? 'pt-3 border-t border-slate-100' : ''}`}>
+      <span className={`text-sm ${bold ? 'font-bold text-slate-800' : 'text-slate-600'}`}>{label}</span>
+      <span className={`font-bold ${bold ? 'text-lg' : 'text-sm'} ${color}`}>{value}</span>
+    </div>
+  );
+}
+
+function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
+  cleaner: Cleaner;
+  bookings: Booking[];
+  supabase: ReturnType<typeof getSupabaseClient>;
+  onRefresh: () => void;
+}) {
+  const [toggling, setToggling] = useState(false);
+  const count = bookings.filter(b => b.cleaner?.id === cleaner.id).length;
+
+  async function toggleActive() {
+    setToggling(true);
+    await supabase.from('profiles').update({ is_active: !cleaner.is_active }).eq('id', cleaner.id);
+    setToggling(false);
+    onRefresh();
+  }
+
+  return (
+    <div className={`card p-4 flex items-center justify-between ${!cleaner.is_active ? 'opacity-60' : ''}`}>
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-green-100 text-green-700 font-bold flex items-center justify-center">
+          {cleaner.full_name[0]}
+        </div>
+        <div>
+          <p className="font-semibold text-slate-800 text-sm">{cleaner.full_name}</p>
+          <p className="text-xs text-slate-400">
+            {cleaner.city && `${cleaner.city} · `}
+            {count} zleceń ·{' '}
+            od {new Date(cleaner.created_at).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}
+          </p>
+          {cleaner.phone && (
+            <a href={`tel:${cleaner.phone}`} className="text-xs text-blue-500">{cleaner.phone}</a>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${cleaner.is_active ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
+          {cleaner.is_active ? 'Aktywna' : 'Nieaktywna'}
+        </span>
+        <button
+          onClick={toggleActive}
+          disabled={toggling}
+          className="text-xs text-slate-500 hover:text-slate-700 font-medium border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+        >
+          {cleaner.is_active ? 'Dezaktywuj' : 'Aktywuj'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
+  booking: Booking;
+  cleaners: Cleaner[];
+  supabase: ReturnType<typeof getSupabaseClient>;
+  onClose: () => void;
+  onRefresh: () => void;
+}) {
+  const [assignId, setAssignId] = useState(b.cleaner?.id ?? '');
+  const [status, setStatus] = useState(b.status);
+  const [saving, setSaving] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+
+  const s = STATUS_LABELS[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+
+  async function handleSave() {
+    setSaving(true);
+    const updates: Record<string, unknown> = { status };
+    if (assignId && assignId !== b.cleaner?.id) {
+      updates.cleaner_id = assignId;
+      if (status === 'paid') updates.status = 'assigned';
+    }
+    await supabase.from('bookings').update(updates).eq('id', b.id);
+    setSaving(false);
+    onRefresh();
+  }
+
+  async function handleCancel() {
+    setSaving(true);
+    await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id);
+    setSaving(false);
+    onRefresh();
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 py-4 flex items-center justify-between">
+          <div>
+            <p className="font-bold text-slate-800">Zarządzaj zleceniem</p>
+            <p className="text-xs text-slate-400">#{b.id.slice(0, 8)}</p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          {/* Info */}
+          <div className="bg-slate-50 rounded-xl p-4 space-y-2 text-sm">
+            <Row label="Klient" value={b.client?.full_name ?? '—'} />
+            {b.client?.phone && <Row label="Telefon" value={b.client.phone} />}
+            <Row label="Usługa" value={`${SERVICE_LABELS[b.service_type] ?? b.service_type} · ${b.duration_hours}h`} />
+            <Row label="Data" value={`${new Date(b.scheduled_date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${b.scheduled_time}`} />
+            <Row label="Adres" value={b.address_snapshot ? `${b.address_snapshot.street}, ${b.address_snapshot.city}` : '—'} />
+            <Row label="Kwota" value={`${b.total_price?.toFixed(2)} zł (wypłata: ${b.cleaner_price?.toFixed(2)} zł)`} />
+          </div>
+
+          {/* Assign cleaner */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Przypisz sprzątaczkę</label>
+            <select
+              value={assignId}
+              onChange={e => setAssignId(e.target.value)}
+              className="input-field text-sm"
+            >
+              <option value="">— nieprzypisana —</option>
+              {cleaners.filter(c => c.is_active).map(c => (
+                <option key={c.id} value={c.id}>{c.full_name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Change status */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Status</label>
+            <select
+              value={status}
+              onChange={e => setStatus(e.target.value)}
+              className="input-field text-sm"
+            >
+              {Object.entries(STATUS_LABELS).map(([v, { label }]) => (
+                <option key={v} value={v}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* ── Tymczasowy przycisk: potwierdź płatność BLIK ── */}
+          {b.status === 'pending_payment' && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+              <p className="text-sm font-bold text-amber-900 mb-1">💰 Oczekuje na płatność BLIK</p>
+              <p className="text-xs text-amber-700 mb-3">
+                Sprawdź przelew na koncie, następnie potwierdź płatność — sprzątaczka zostanie automatycznie przypisana.
+              </p>
+              <button
+                onClick={async () => {
+                  setSaving(true);
+                  await supabase.from('bookings').update({
+                    status:  'paid',
+                    paid_at: new Date().toISOString(),
+                  }).eq('id', b.id);
+                  // Trigger assign-cleaner Edge Function
+                  try {
+                    await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`, {
+                      method:  'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body:    JSON.stringify({ bookingId: b.id }),
+                    });
+                  } catch {}
+                  setSaving(false);
+                  onRefresh();
+                }}
+                disabled={saving}
+                className="w-full py-2.5 bg-green-600 text-white font-bold rounded-xl text-sm hover:bg-green-700 disabled:opacity-50"
+              >
+                {saving ? 'Zapisywanie...' : '✅ Potwierdź płatność BLIK'}
+              </button>
+            </div>
+          )}
+
+          <div className="flex gap-3">
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="btn-primary flex-1 disabled:opacity-50"
+            >
+              {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
+            </button>
+            {!['cancelled', 'refunded', 'completed'].includes(b.status) && (
+              confirmCancel ? (
+                <button
+                  onClick={handleCancel}
+                  disabled={saving}
+                  className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl text-sm disabled:opacity-50"
+                >
+                  Potwierdź anulowanie
+                </button>
+              ) : (
+                <button
+                  onClick={() => setConfirmCancel(true)}
+                  className="px-4 py-3 border border-red-200 text-red-600 font-semibold rounded-xl text-sm hover:bg-red-50"
+                >
+                  Anuluj
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-3">
+      <span className="text-slate-400 w-20 flex-shrink-0">{label}</span>
+      <span className="text-slate-800 font-medium">{value}</span>
+    </div>
+  );
+}

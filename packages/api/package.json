@@ -1,0 +1,10 @@
+{
+  "name": "@blino/api",
+  "version": "1.0.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@blino/types": "*",
+    "@supabase/supabase-js": "^2.45.0"
+  }
+}

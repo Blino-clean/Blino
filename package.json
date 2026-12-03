@@ -1,0 +1,11 @@
+{
+  "name": "blino",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "client": "npm run start --workspace=apps/client",
+    "cleaner": "npm run start --workspace=apps/cleaner",
+    "web": "npm run dev --workspace=apps/web",
+    "admin": "npm run dev --workspace=apps/admin"
+  }
+}
