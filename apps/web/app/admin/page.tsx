@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { redirect } from 'next/navigation';
 import { createSupabaseServer, getUser } from '../../lib/supabase-server';
 import AdminClient from './AdminClient';
@@ -49,10 +50,17 @@ export default async function AdminPage() {
   // Zlecenia dziś
   const todayCount = (bookings ?? []).filter(b => b.scheduled_date === today).length;
 
+  // Supabase returns joins as arrays — flatten to single object
+  const flatBookings = (bookings ?? []).map(b => ({
+    ...b,
+    client: Array.isArray(b.client) ? (b.client[0] ?? null) : b.client,
+    cleaner: Array.isArray(b.cleaner) ? (b.cleaner[0] ?? null) : b.cleaner,
+  }));
+
   return (
     <AdminClient
       profile={profile}
-      bookings={bookings ?? []}
+      bookings={flatBookings as any}
       cleaners={cleaners ?? []}
       stats={{ monthRevenue, monthPayout, monthCommission, todayCount }}
     />

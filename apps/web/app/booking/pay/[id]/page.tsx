@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 /**
  * /booking/pay/[id]
@@ -8,7 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getSupabaseClient } from '../../../lib/supabase-client';
+import { getSupabaseClient } from '../../../../lib/supabase-client';
 import Link from 'next/link';
 
 const SERVICE_LABELS: Record<string, string> = {

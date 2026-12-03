@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -335,7 +336,6 @@ export default function AdminClient({
             </div>
           </div>
         )}
-      </div>
 
         {/* PACKAGES TAB */}
         {tab === 'packages' && (

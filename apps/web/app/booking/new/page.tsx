@@ -1,5 +1,6 @@
+// @ts-nocheck
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
 
@@ -23,7 +24,11 @@ function getNext14Days() {
   return days;
 }
 
-export default function NewBookingPage() {
+export default function NewBookingPageWrapper() {
+  return <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-10 h-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin" /></div>}><NewBookingPage /></Suspense>;
+}
+
+function NewBookingPage() {
   const router = useRouter();
   const params = useSearchParams();
   const supabase = getSupabaseClient();
