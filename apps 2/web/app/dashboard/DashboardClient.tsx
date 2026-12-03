@@ -1,0 +1,446 @@
+// @ts-nocheck
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { getSupabaseClient } from '../../lib/supabase-client';
+
+function ReviewModal({ booking, onClose, onDone }: {
+  booking: Booking;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const supabase = getSupabaseClient();
+  const [score, setScore] = useState(0);
+  const [comment, setComment] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!score) { setError('Wybierz ocenę.'); return; }
+    setSaving(true);
+    const { data: userData } = await supabase.auth.getUser();
+    const { error: err } = await supabase.from('reviews').insert({
+      booking_id: booking.id,
+      client_id: userData.user?.id,
+      cleaner_id: (booking.cleaner as any)?.id ?? null,
+      score,
+      comment: comment.trim() || null,
+    });
+    setSaving(false);
+    if (err) { setError('Błąd podczas zapisywania.'); return; }
+    onDone();
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl p-6">
+        <div className="flex justify-between items-start mb-5">
+          <div>
+            <h3 className="font-bold text-slate-800">Oceń sprzątanie</h3>
+            {booking.cleaner && (
+              <p className="text-sm text-slate-500 mt-0.5">Sprzątaczka: {booking.cleaner.full_name}</p>
+            )}
+          </div>
+          <button onClick={onClose} className="text-slate-400 text-2xl leading-none">×</button>
+        </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">{error}</div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <p className="text-sm font-semibold text-slate-700 mb-2">Ocena ogólna *</p>
+            <div className="flex gap-2">
+              {[1,2,3,4,5].map(n => (
+                <button
+                  key={n} type="button"
+                  onClick={() => setScore(n)}
+                  className={`flex-1 py-3 rounded-xl text-2xl transition-all ${
+                    score >= n ? 'bg-amber-50 text-amber-400' : 'bg-slate-100 text-slate-300'
+                  }`}
+                >★</button>
+              ))}
+            </div>
+            {score > 0 && (
+              <p className="text-xs text-slate-400 text-center mt-1">
+                {['', 'Słabo', 'Przeciętnie', 'Dobrze', 'Bardzo dobrze', 'Rewelacja!'][score]}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              Komentarz <span className="font-normal text-slate-400">(opcjonalnie)</span>
+            </label>
+            <textarea
+              value={comment}
+              onChange={e => setComment(e.target.value)}
+              placeholder="Co Ci się podobało? Co można poprawić?"
+              rows={3}
+              className="input-field text-sm resize-none"
+            />
+          </div>
+
+          <button type="submit" disabled={saving || !score} className="btn-primary disabled:opacity-50">
+            {saving ? 'Zapisywanie...' : 'Wyślij opinię'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+type Booking = {
+  id: string;
+  service_type: string;
+  scheduled_date: string;
+  scheduled_time: string;
+  duration_hours: number;
+  total_price: number;
+  status: string;
+  address_snapshot: Record<string, string>;
+  created_at: string;
+  cleaner?: { full_name: string; phone: string } | null;
+};
+
+type Address = {
+  id: string;
+  label: string;
+  street: string;
+  city: string;
+  postal_code: string;
+  floor?: string;
+  notes?: string;
+  is_default: boolean;
+};
+
+type Profile = {
+  full_name: string;
+  email?: string;
+};
+
+const SERVICE_LABELS: Record<string, string> = {
+  standard: '🧹 Standardowe',
+  deep: '✨ Gruntowne',
+  airbnb: '🏠 Airbnb',
+  move_in_out: '📦 Przeprowadzka',
+};
+
+const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+  pending_payment: { label: 'Oczekuje płatności', color: 'bg-amber-100 text-amber-800' },
+  paid:            { label: 'Opłacone', color: 'bg-blue-100 text-blue-800' },
+  assigned:        { label: 'Przypisane', color: 'bg-blue-100 text-blue-800' },
+  confirmed:       { label: 'Potwierdzone', color: 'bg-green-100 text-green-800' },
+  in_progress:     { label: 'W trakcie', color: 'bg-purple-100 text-purple-800' },
+  completed:       { label: 'Ukończone', color: 'bg-slate-100 text-slate-700' },
+  cancelled:       { label: 'Anulowane', color: 'bg-red-100 text-red-700' },
+  refunded:        { label: 'Zwrócone', color: 'bg-slate-100 text-slate-500' },
+};
+
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleDateString('pl-PL', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+}
+
+export default function DashboardClient({
+  profile, bookings, addresses, packageCleaningsLeft = 0,
+}: {
+  profile: Profile | null;
+  bookings: Booking[];
+  addresses: Address[];
+  packageCleaningsLeft?: number;
+}) {
+  const router = useRouter();
+  const supabase = getSupabaseClient();
+  const [tab, setTab] = useState<'upcoming' | 'history'>('upcoming');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reviewBooking, setReviewBooking] = useState<Booking | null>(null);
+  const [reviewed, setReviewed] = useState<Set<string>>(new Set());
+
+  const upcoming = bookings.filter(b =>
+    ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status)
+  );
+  const history = bookings.filter(b =>
+    ['completed', 'cancelled', 'refunded'].includes(b.status)
+  );
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    router.push('/login');
+  }
+
+  const firstName = profile?.full_name?.split(' ')[0] ?? 'Kliencie';
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+
+      {/* Header */}
+      <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
+        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
+          <span className="text-2xl font-black text-blue-600 tracking-tight">blino</span>
+          <div className="relative">
+            <button
+              onClick={() => setMenuOpen(o => !o)}
+              className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 font-bold text-sm flex items-center justify-center"
+            >
+              {profile?.full_name?.[0]?.toUpperCase() ?? 'K'}
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-lg border border-slate-100 py-1 text-sm">
+                <div className="px-4 py-2 font-semibold text-slate-800 border-b border-slate-100">
+                  {profile?.full_name}
+                </div>
+                <Link href="/addresses" className="block px-4 py-2 text-slate-600 hover:bg-slate-50">
+                  Moje adresy
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  className="block w-full text-left px-4 py-2 text-red-600 hover:bg-red-50"
+                >
+                  Wyloguj
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+
+        {/* Hero CTA */}
+        <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 text-white">
+          <p className="text-blue-100 text-sm mb-1">Cześć, {firstName}! 👋</p>
+          <h1 className="text-2xl font-bold mb-4">Zamów sprzątanie</h1>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/booking/new"
+              className="inline-flex items-center gap-2 bg-white text-blue-700 font-bold px-5 py-2.5 rounded-xl hover:bg-blue-50 transition-colors text-sm"
+            >
+              + Nowe zamówienie
+            </Link>
+            <Link
+              href="/packages"
+              className="inline-flex items-center gap-2 bg-blue-500/50 text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-blue-500/70 transition-colors text-sm border border-blue-400/50"
+            >
+              🎁 Pakiety
+            </Link>
+          </div>
+        </div>
+
+        {/* Package badge — pokazuje się gdy klient ma aktywny pakiet */}
+        {packageCleaningsLeft > 0 && (
+          <Link href="/packages" className="block">
+            <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center justify-between hover:border-green-400 transition-colors">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-xl">🌿</div>
+                <div>
+                  <p className="text-sm font-semibold text-green-800">Saldo pakietu</p>
+                  <p className="text-xs text-green-600">Sprzątania opłacone z góry</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-bold text-green-700">{packageCleaningsLeft}</p>
+                <p className="text-xs text-green-600">pozostało</p>
+              </div>
+            </div>
+          </Link>
+        )}
+
+        {/* Quick stats */}
+        {bookings.length > 0 && (
+          <div className="grid grid-cols-3 gap-3">
+            <div className="card p-4 text-center">
+              <p className="text-2xl font-bold text-slate-800">{upcoming.length}</p>
+              <p className="text-xs text-slate-500 mt-0.5">nadchodzące</p>
+            </div>
+            <div className="card p-4 text-center">
+              <p className="text-2xl font-bold text-slate-800">
+                {bookings.filter(b => b.status === 'completed').length}
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">ukończone</p>
+            </div>
+            <div className="card p-4 text-center">
+              <p className="text-2xl font-bold text-slate-800">
+                {bookings
+                  .filter(b => b.status === 'completed')
+                  .reduce((s, b) => s + b.total_price, 0)
+                  .toFixed(0)}
+                <span className="text-sm font-normal text-slate-500"> zł</span>
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">wydane</p>
+            </div>
+          </div>
+        )}
+
+        {/* Bookings */}
+        <div>
+          {/* Tabs */}
+          <div className="flex gap-1 bg-slate-100 rounded-xl p-1 mb-4">
+            <button
+              onClick={() => setTab('upcoming')}
+              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
+                tab === 'upcoming'
+                  ? 'bg-white text-slate-800 shadow-sm'
+                  : 'text-slate-500'
+              }`}
+            >
+              Nadchodzące {upcoming.length > 0 && `(${upcoming.length})`}
+            </button>
+            <button
+              onClick={() => setTab('history')}
+              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
+                tab === 'history'
+                  ? 'bg-white text-slate-800 shadow-sm'
+                  : 'text-slate-500'
+              }`}
+            >
+              Historia
+            </button>
+          </div>
+
+          {/* Booking list */}
+          {tab === 'upcoming' && (
+            upcoming.length === 0 ? (
+              <div className="card p-10 text-center">
+                <div className="text-4xl mb-3">🧹</div>
+                <p className="text-slate-500 text-sm mb-4">Nie masz żadnych nadchodzących zamówień.</p>
+                <Link href="/booking/new" className="btn-primary inline-block w-auto px-6 text-sm">
+                  Zamów sprzątanie
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {upcoming.map(b => <BookingCard key={b.id} booking={b} canReview={false} />)}
+              </div>
+            )
+          )}
+
+          {tab === 'history' && (
+            history.length === 0 ? (
+              <div className="card p-8 text-center">
+                <p className="text-slate-400 text-sm">Brak historii zamówień.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {history.map(b => (
+                  <BookingCard
+                    key={b.id}
+                    booking={b}
+                    canReview={b.status === 'completed' && !reviewed.has(b.id)}
+                    onReview={() => setReviewBooking(b)}
+                  />
+                ))}
+              </div>
+            )
+          )}
+        </div>
+
+        {/* Review modal */}
+        {reviewBooking && (
+          <ReviewModal
+            booking={reviewBooking}
+            onClose={() => setReviewBooking(null)}
+            onDone={() => {
+              setReviewed(s => new Set(s).add(reviewBooking.id));
+              setReviewBooking(null);
+            }}
+          />
+        )}
+
+        {/* Quick links */}
+        <div className="space-y-3">
+          <div className="card p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-xl">🧹</div>
+              <div>
+                <p className="font-semibold text-slate-800 text-sm">Nasz zespół</p>
+                <p className="text-xs text-slate-500">Poznaj sprzątaczki i ich oceny</p>
+              </div>
+            </div>
+            <Link href="/cleaners" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
+              Zobacz →
+            </Link>
+          </div>
+
+          <div className="card p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-xl">📍</div>
+              <div>
+                <p className="font-semibold text-slate-800 text-sm">Moje adresy</p>
+                <p className="text-xs text-slate-500">
+                  {addresses.length === 0
+                    ? 'Dodaj adres przed zamówieniem'
+                    : `${addresses.length} ${addresses.length === 1 ? 'adres' : 'adresy'}`}
+                </p>
+              </div>
+            </div>
+            <Link href="/addresses" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
+              Zarządzaj →
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BookingCard({ booking: b, canReview, onReview }: {
+  booking: Booking;
+  canReview?: boolean;
+  onReview?: () => void;
+}) {
+  const status = STATUS_CONFIG[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+
+  return (
+    <div className="card p-4">
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <p className="font-semibold text-slate-800 text-sm">
+            {SERVICE_LABELS[b.service_type] ?? b.service_type}
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {formatDate(b.scheduled_date)} · {b.scheduled_time} · {b.duration_hours}h
+          </p>
+        </div>
+        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.color}`}>
+          {status.label}
+        </span>
+      </div>
+
+      {b.address_snapshot && (
+        <p className="text-xs text-slate-500 flex items-center gap-1">
+          📍 {b.address_snapshot.street}, {b.address_snapshot.city}
+        </p>
+      )}
+
+      {b.cleaner && (
+        <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+          👤 {b.cleaner.full_name}
+        </p>
+      )}
+
+      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+        <span className="text-sm font-bold text-slate-800">{b.total_price.toFixed(2)} zł</span>
+        <div className="flex gap-3">
+          {canReview && onReview && (
+            <button
+              onClick={onReview}
+              className="text-xs text-amber-600 font-semibold hover:text-amber-700 flex items-center gap-1"
+            >
+              ★ Oceń
+            </button>
+          )}
+          {b.status === 'completed' && (
+            <button className="text-xs text-blue-600 font-semibold hover:text-blue-700">
+              Zamów ponownie
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
