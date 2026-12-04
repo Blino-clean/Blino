@@ -11,13 +11,6 @@ const ROLE_HOME: Record<string, string> = {
   owner:   '/admin',
 };
 
-const ROLE_PATHS: Record<string, string[]> = {
-  client:  ['/dashboard'],
-  cleaner: ['/jobs'],
-  manager: ['/admin', '/dashboard'],
-  owner:   ['/admin', '/dashboard'],
-};
-
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -49,13 +42,6 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-<<<<<<< HEAD
-  if (session && isPublic) {
-    return NextResponse.redirect(new URL('/admin-or-home', request.url));
-  }
-
-=======
->>>>>>> 2aae24d (fix: middleware redirect loop)
   if (session && pathname === '/') {
     const { data: profile } = await supabase
       .from('profiles')
@@ -65,13 +51,10 @@ export async function middleware(request: NextRequest) {
 
     const role = profile?.role || 'client';
     return NextResponse.redirect(new URL(ROLE_HOME[role], request.url));
-<<<<<<< HEAD
-=======
   }
 
   if (session && isPublic) {
     return NextResponse.redirect(new URL('/', request.url));
->>>>>>> 2aae24d (fix: middleware redirect loop)
   }
 
   return response;
