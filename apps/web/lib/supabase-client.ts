@@ -1,13 +1,16 @@
 'use client';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
 
-let client: SupabaseClient | null = null;
+let client: ReturnType<typeof createBrowserClient> | null = null;
 
-export function getSupabaseClient(): SupabaseClient {
+export function getSupabaseClient() {
   if (!client) {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://placeholder.supabase.co';
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'placeholder-key';
-    client = createClient(url, key);
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
+    if (!url || !key) {
+      return createBrowserClient('https://placeholder.supabase.co', 'placeholder');
+    }
+    client = createBrowserClient(url, key);
   }
   return client;
 }
