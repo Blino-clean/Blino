@@ -3,33 +3,26 @@ export const dynamic = 'force-dynamic';
 import { useState } from 'react';
 import Link from 'next/link';
 import { getSupabaseClient } from '../../lib/supabase-client';
-
 export default function ForgotPasswordPage() {
   const supabase = getSupabaseClient();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
-
   async function handleReset(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError('');
-
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
-
     setLoading(false);
-
     if (error) {
       setError('Nie udało się wysłać e-maila. Sprawdź adres i spróbuj ponownie.');
       return;
     }
-
     setSent(true);
   }
-
   if (sent) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md text-center">
@@ -45,17 +38,14 @@ export default function ForgotPasswordPage() {
       </div>
     </div>
   );
-
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md">
-
         {/* Logo */}
         <div className="text-center mb-8">
           <h1 className="text-5xl font-black text-blue-600 tracking-tight">blino</h1>
           <p className="text-slate-500 mt-2 text-sm">Czysto, szybko, pewnie.</p>
         </div>
-
         <div className="card p-8">
           <div className="mb-6">
             <h2 className="text-xl font-bold text-slate-800 mb-1">Resetuj hasło</h2>
@@ -63,13 +53,11 @@ export default function ForgotPasswordPage() {
               Podaj swój e-mail — wyślemy Ci link do ustawienia nowego hasła.
             </p>
           </div>
-
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">
               {error}
             </div>
           )}
-
           <form onSubmit={handleReset} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -85,7 +73,6 @@ export default function ForgotPasswordPage() {
                 className="input-field"
               />
             </div>
-
             <button type="submit" disabled={loading} className="btn-primary mt-2">
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
@@ -95,7 +82,6 @@ export default function ForgotPasswordPage() {
             </button>
           </form>
         </div>
-
         <p className="text-center text-sm text-slate-500 mt-6">
           <Link href="/login" className="text-blue-600 hover:text-blue-700 font-semibold">
             ← Wróć do logowania
@@ -105,7 +91,6 @@ export default function ForgotPasswordPage() {
     </div>
   );
 }
-
 function Spinner() {
   return (
     <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">

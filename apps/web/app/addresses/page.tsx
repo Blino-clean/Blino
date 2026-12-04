@@ -5,7 +5,6 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSupabaseClient } from '../../lib/supabase-client';
-
 type Address = {
   id: string;
   label: string;
@@ -16,9 +15,7 @@ type Address = {
   notes?: string;
   is_default: boolean;
 };
-
 const EMPTY_FORM = { label: '', street: '', city: '', postal_code: '', floor: '', notes: '' };
-
 export default function AddressesPage() {
   const router = useRouter();
   const supabase = getSupabaseClient();
@@ -28,7 +25,6 @@ export default function AddressesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
   async function load(uid: string) {
     const { data } = await supabase
       .from('addresses')
@@ -37,7 +33,6 @@ export default function AddressesPage() {
       .order('is_default', { ascending: false });
     setAddresses(data ?? []);
   }
-
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) { router.push('/login'); return; }
@@ -45,7 +40,6 @@ export default function AddressesPage() {
       load(data.user.id);
     });
   }, [supabase, router]);
-
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -65,18 +59,15 @@ export default function AddressesPage() {
     setShowForm(false);
     load(userId);
   }
-
   async function handleDelete(id: string) {
     await supabase.from('addresses').delete().eq('id', id);
     load(userId);
   }
-
   async function handleSetDefault(id: string) {
     await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId);
     await supabase.from('addresses').update({ is_default: true }).eq('id', id);
     load(userId);
   }
-
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
@@ -85,16 +76,13 @@ export default function AddressesPage() {
           <h1 className="font-bold text-slate-800">Moje adresy</h1>
         </div>
       </header>
-
       <div className="max-w-lg mx-auto px-4 py-6 space-y-3">
-
         {addresses.length === 0 && !showForm && (
           <div className="card p-10 text-center">
             <div className="text-4xl mb-3">📍</div>
             <p className="text-slate-500 text-sm mb-4">Nie masz jeszcze zapisanych adresów.</p>
           </div>
         )}
-
         {addresses.map(addr => (
           <div key={addr.id} className="card p-4">
             <div className="flex items-start justify-between mb-2">
@@ -125,7 +113,6 @@ export default function AddressesPage() {
             )}
           </div>
         ))}
-
         {/* Add form */}
         {showForm ? (
           <div className="card p-5">
