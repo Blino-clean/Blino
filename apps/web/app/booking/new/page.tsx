@@ -109,17 +109,27 @@ function NewBookingPage() {
         street: addr.street, city: addr.city,
         postal_code: addr.postal_code, floor: addr.floor,
       } : {},
-    }).select('id').single();
+    });
 
     setLoading(false);
     if (err) { setError('Błąd podczas składania zamówienia.'); return; }
 
+    const { data: newBooking } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('client_id', userData.user?.id)
+      .eq('scheduled_date', date)
+      .eq('scheduled_time', time)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+
     // TRYB TESTOWY: od razu oznacz jako opłacone i odpал algorytm
     // TODO: zastąpić Przelewy24/Stripe po rejestracji spółki
-    if (bookingInsert?.id) {
+    if (newBooking?.id) {
       await supabase.from('bookings')
         .update({ status: 'paid', paid_at: new Date().toISOString() })
-        .eq('id', bookingInsert.id);
+        .eq('id', newBooking.id);
 
       // Send confirmation email (non-blocking)
       fetch('/api/email', {
@@ -142,7 +152,7 @@ function NewBookingPage() {
       fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId: bookingInsert.id }),
+        body: JSON.stringify({ bookingId: newBooking.id }),
       }).catch(() => {});
     }
 
