@@ -54,7 +54,7 @@ function NewBookingPage() {
       const { data: addrs } = await supabase
         .from('client_addresses')
         .select('*')
-        .eq('user_id', data.user.id)
+        .eq('client_id', data.user.id)
         .order('is_default', { ascending: false });
       setAddresses(addrs ?? []);
       if (addrs?.length) setAddressId(addrs[0].id);
