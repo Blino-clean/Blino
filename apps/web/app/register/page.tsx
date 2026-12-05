@@ -58,7 +58,7 @@ function RegisterPage() {
       return;
     }
 
-    setDone(true);
+    router.push("/dashboard");
   }
 
   if (done) return (
