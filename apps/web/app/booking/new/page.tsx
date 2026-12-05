@@ -52,7 +52,7 @@ function NewBookingPage() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.push('/login'); return; }
       const { data: addrs } = await supabase
-        .from('addresses')
+        .from('client_addresses')
         .select('*')
         .eq('user_id', data.user.id)
         .order('is_default', { ascending: false });
