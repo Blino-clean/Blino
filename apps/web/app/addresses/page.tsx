@@ -27,9 +27,9 @@ export default function AddressesPage() {
   const [error, setError] = useState('');
   async function load(uid: string) {
     const { data } = await supabase
-      .from('addresses')
+      .from('client_addresses')
       .select('*')
-      .eq('user_id', uid)
+      .eq('client_id', uid)
       .order('is_default', { ascending: false });
     setAddresses(data ?? []);
   }
@@ -48,8 +48,8 @@ export default function AddressesPage() {
       return;
     }
     setSaving(true);
-    const { error: err } = await supabase.from('addresses').insert({
-      user_id: userId,
+    const { error: err } = await supabase.from('client_addresses').insert({
+      client_id: userId,
       ...form,
       is_default: addresses.length === 0,
     });
@@ -60,12 +60,12 @@ export default function AddressesPage() {
     load(userId);
   }
   async function handleDelete(id: string) {
-    await supabase.from('addresses').delete().eq('id', id);
+    await supabase.from('client_addresses').delete().eq('id', id);
     load(userId);
   }
   async function handleSetDefault(id: string) {
-    await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId);
-    await supabase.from('addresses').update({ is_default: true }).eq('id', id);
+    await supabase.from('client_addresses').update({ is_default: false }).eq('client_id', userId);
+    await supabase.from('client_addresses').update({ is_default: true }).eq('id', id);
     load(userId);
   }
   return (

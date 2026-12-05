@@ -51,7 +51,7 @@ export default async function DashboardPage() {
 
   try {
     const { data: addressData } = await supabase
-      .from('addresses')
+      .from('client_addresses')
       .select('*')
       .order('is_default', { ascending: false });
     addresses = addressData || [];
