@@ -36,8 +36,8 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const { data: { session } } = await supabase.auth.getSession();
-
+  const { data: { user } } = await supabase.auth.getUser();
+const session = user ? { user } : null;
   if (!session && !isPublic) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
