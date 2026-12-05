@@ -16,15 +16,11 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setError('Nieprawidłowy e-mail lub hasło.');
-      setLoading(false);
-      return;
-    }
-        const { data: profile } = await supabase
+        const { data: { user } } = await supabase.auth.getUser();
+    const { data: profile } = await supabase
       .from('profiles')
       .select('role')
-      .eq('id', (await supabase.auth.getUser()).data.user!.id)
+      .eq('id', user!.id)
       .single();
     
     const role = profile?.role || 'client';
