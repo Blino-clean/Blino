@@ -5,14 +5,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
 
 const SERVICES = [
-  { id: 'standard',    label: 'Standardowe',   emoji: '🧹', desc: 'Regularne sprzątanie', baseHours: 3 },
-  { id: 'deep',        label: 'Gruntowne',      emoji: '✨', desc: 'Dokładne czyszczenie',  baseHours: 5 },
+  { id: 'standard',    label: 'Standardowe',   emoji: '🧹', desc: 'Regularne sprzątanie', baseHours: 1 },
+  { id: 'deep',        label: 'Głębokie',       emoji: '✨', desc: 'Dokładne czyszczenie',  baseHours: 5 },
   { id: 'airbnb',      label: 'Airbnb',          emoji: '🏠', desc: 'Zmiana gości',          baseHours: 3 },
   { id: 'move_in_out', label: 'Przeprowadzka',  emoji: '📦', desc: 'Po/przed przeprowadzką', baseHours: 6 },
 ];
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 const RATE = 65; // zł/h
+const SUPPLIES_FEE = 20; // zł dopłata za środki sprzątaczki
 
 function getCalendarDays(year: number, month: number) {
   // month: 0-11
@@ -42,10 +43,11 @@ function NewBookingPage() {
   const [addressId, setAddressId] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
-  const [hours, setHours] = useState(3);
+  const [hours, setHours] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [preferredCleaner, setPreferredCleaner] = useState<{ id: string; full_name: string } | null>(null);
+  const [suppliesOption, setSuppliesOption] = useState<'client' | 'cleaner'>('client');
 
   const todayDate = new Date();
   todayDate.setHours(0,0,0,0);
@@ -77,8 +79,9 @@ function NewBookingPage() {
     }
   }, [supabase, router, preferredCleanerId]);
 
-  const baseHours = SERVICES.find(s => s.id === service)?.baseHours ?? 3;
-  const price = hours * RATE;
+  const baseHours = SERVICES.find(s => s.id === service)?.baseHours ?? 1;
+  const suppliesTotal = suppliesOption === 'cleaner' ? SUPPLIES_FEE : 0;
+  const price = hours * RATE + suppliesTotal;
 
   async function handleSubmit() {
     setError('');
@@ -99,6 +102,7 @@ function NewBookingPage() {
       total_price: price,
       cleaner_price: price * 0.82,
       status: 'pending_payment',
+      supplies_by_cleaner: suppliesOption === 'cleaner',
       preferred_cleaner_id: preferredCleanerId || null,
       address_id: addressId,
       address_snapshot: addr ? {
@@ -328,6 +332,26 @@ function NewBookingPage() {
               ))}
             </div>
 
+            <p className="text-sm font-semibold text-slate-700 mb-3">Środki czystości</p>
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              <button
+                onClick={() => setSuppliesOption('client')}
+                className={`card p-4 text-left transition-all ${suppliesOption === 'client' ? 'ring-2 ring-blue-500' : ''}`}
+              >
+                <span className="text-2xl">🧴</span>
+                <p className="font-semibold text-slate-800 text-sm mt-2">Moje środki</p>
+                <p className="text-xs text-slate-500 mt-0.5">Bez dopłaty</p>
+              </button>
+              <button
+                onClick={() => setSuppliesOption('cleaner')}
+                className={`card p-4 text-left transition-all ${suppliesOption === 'cleaner' ? 'ring-2 ring-blue-500' : ''}`}
+              >
+                <span className="text-2xl">🛒</span>
+                <p className="font-semibold text-slate-800 text-sm mt-2">Sprzątaczka przynosi</p>
+                <p className="text-xs text-blue-600 font-semibold mt-0.5">+{SUPPLIES_FEE} zł</p>
+              </button>
+            </div>
+
             <p className="text-sm font-semibold text-slate-700 mb-3">Liczba godzin</p>
             <div className="card p-4 flex items-center justify-between mb-6">
               <button
@@ -385,12 +409,15 @@ function NewBookingPage() {
               />
               <Row label="Godzina" value={time} />
               <Row label="Czas" value={`${hours} godz.`} />
+              <Row label="Środki" value={suppliesOption === 'cleaner' ? `Sprzątaczka przynosi (+${SUPPLIES_FEE} zł)` : 'Własne środki'} />
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-slate-800">Razem</span>
                   <span className="text-xl font-bold text-blue-600">{price.toFixed(2)} zł</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-1 text-right">({RATE} zł/h × {hours}h)</p>
+                <p className="text-xs text-slate-400 mt-1 text-right">
+                  ({RATE} zł/h × {hours}h{suppliesOption === 'cleaner' ? ` + ${SUPPLIES_FEE} zł środki` : ''})
+                </p>
               </div>
             </div>
 
