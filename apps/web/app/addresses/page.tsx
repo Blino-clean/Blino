@@ -12,7 +12,7 @@ type Address = {
   street: string;
   city: string;
   district?: string;
-  postal_code: string;
+
   floor?: string;
   access_notes?: string;
   is_default: boolean;
@@ -70,7 +70,7 @@ const EMPTY_FORM = {
   street: '',
   city: '',
   district: '',
-  postal_code: '',
+
   floor: '',
   access_notes: '',
 };
@@ -108,7 +108,7 @@ export default function AddressesPage() {
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!form.label || !form.street || !form.city || !form.district || !form.postal_code) {
+    if (!form.label || !form.street || !form.city || !form.district) {
       setError('Wypełnij wymagane pola.');
       return;
     }
@@ -169,7 +169,7 @@ export default function AddressesPage() {
             </div>
             <p className="text-sm text-slate-600">{addr.street}</p>
             <p className="text-sm text-slate-600">
-              {addr.postal_code} {addr.city}{addr.district ? `, ${addr.district}` : ''}
+              {addr.city}{addr.district ? `, ${addr.district}` : ''}
             </p>
             {addr.floor && <p className="text-xs text-slate-400 mt-0.5">Piętro: {addr.floor}</p>}
             {addr.access_notes && <p className="text-xs text-slate-400 mt-0.5">📝 {addr.access_notes}</p>}
@@ -241,16 +241,7 @@ export default function AddressesPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Kod pocztowy *</label>
-                <input
-                  value={form.postal_code}
-                  onChange={e => setForm(f => ({ ...f, postal_code: e.target.value }))}
-                  placeholder="00-001"
-                  className="input-field text-sm"
-                />
-              </div>
-              <div>
+<div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Piętro / mieszkanie</label>
                 <input
                   value={form.floor}
