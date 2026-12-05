@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import CookiesBanner from './components/CookiesBanner';
 
 export const metadata: Metadata = {
   title: 'blino — profesjonalne sprzątanie',
@@ -12,6 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pl">
       <body className="bg-slate-50 text-slate-900 min-h-screen">
         {children}
+        <CookiesBanner />
       </body>
     </html>
   );
