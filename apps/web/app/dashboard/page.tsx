@@ -45,7 +45,7 @@ export default async function DashboardPage() {
     if (bookingUser) {
       const { data: bookingsData } = await supabase
         .from('bookings')
-        .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, supplies_by_cleaner')
+        .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, supplies_by_cleaner, cleaner:profiles!bookings_cleaner_id_fkey(full_name, phone)')
         .eq('client_id', bookingUser.id)
         .order('scheduled_date', { ascending: false })
         .limit(20);
