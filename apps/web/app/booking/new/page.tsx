@@ -14,13 +14,14 @@ const SERVICES = [
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 const RATE = 65; // zł/h
 
-function getNext60Days() {
+function getCalendarDays(year: number, month: number) {
+  // month: 0-11
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const startDow = (firstDay.getDay() + 6) % 7; // Mon=0
   const days = [];
-  for (let i = 1; i <= 60; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    days.push(d);
-  }
+  for (let i = 0; i < startDow; i++) days.push(null);
+  for (let d = 1; d <= lastDay.getDate(); d++) days.push(new Date(year, month, d));
   return days;
 }
 
@@ -46,7 +47,12 @@ function NewBookingPage() {
   const [error, setError] = useState('');
   const [preferredCleaner, setPreferredCleaner] = useState<{ id: string; full_name: string } | null>(null);
 
-  const days = getNext60Days();
+  const todayDate = new Date();
+  todayDate.setHours(0,0,0,0);
+  const [calYear, setCalYear] = useState(todayDate.getFullYear());
+  const [calMonth, setCalMonth] = useState(todayDate.getMonth());
+  const calDays = getCalendarDays(calYear, calMonth);
+  const canPrevMonth = calYear > todayDate.getFullYear() || calMonth > todayDate.getMonth();
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -258,36 +264,51 @@ function NewBookingPage() {
             <h2 className="text-xl font-bold text-slate-800 mb-5">Data i godzina</h2>
 
             <p className="text-sm font-semibold text-slate-700 mb-3">Wybierz dzień</p>
-            <div className="flex gap-2 overflow-x-auto pb-2 mb-5 -mx-4 px-4 items-end">
-              {days.map((d, i) => {
-                const str = d.toISOString().split('T')[0];
-                const isSelected = date === str;
-                const prevD = days[i - 1];
-                const isNewMonth = i === 0 || d.getMonth() !== prevD.getMonth();
-                const today = new Date();
-                const showYear = d.getFullYear() !== today.getFullYear();
-                return (
-                  <div key={str} className="flex flex-col items-center flex-shrink-0">
-                    {isNewMonth && (
-                      <div className="text-xs font-bold text-slate-400 uppercase mb-1 w-full text-center whitespace-nowrap">
-                        {d.toLocaleDateString('pl-PL', { month: 'short' })}{showYear ? ` ${d.getFullYear()}` : ''}
-                      </div>
-                    )}
-                    {!isNewMonth && <div className="mb-1 h-4" />}
+            <div className="card p-4 mb-5">
+              {/* Month nav */}
+              <div className="flex items-center justify-between mb-3">
+                <button
+                  onClick={() => { if (!canPrevMonth) return; if (calMonth === 0) { setCalMonth(11); setCalYear(y => y-1); } else setCalMonth(m => m-1); }}
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center text-lg ${canPrevMonth ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-200 cursor-default'}`}
+                >‹</button>
+                <span className="font-semibold text-slate-800 text-sm">
+                  {new Date(calYear, calMonth).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}
+                </span>
+                <button
+                  onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y+1); } else setCalMonth(m => m+1); }}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-lg text-slate-600 hover:bg-slate-100"
+                >›</button>
+              </div>
+              {/* Day headers */}
+              <div className="grid grid-cols-7 mb-1">
+                {['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(d => (
+                  <div key={d} className="text-center text-xs font-semibold text-slate-400 py-1">{d}</div>
+                ))}
+              </div>
+              {/* Days grid */}
+              <div className="grid grid-cols-7 gap-y-1">
+                {calDays.map((d, i) => {
+                  if (!d) return <div key={i} />;
+                  const str = d.toISOString().split('T')[0];
+                  const isPast = d < todayDate;
+                  const isToday = d.getTime() === todayDate.getTime();
+                  const isSelected = date === str;
+                  return (
                     <button
-                      onClick={() => setDate(str)}
-                      className={`flex flex-col items-center p-3 rounded-xl min-w-[60px] border transition-all ${
-                        isSelected
-                          ? 'bg-blue-600 border-blue-600 text-white'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
+                      key={str}
+                      disabled={isPast}
+                      onClick={() => !isPast && setDate(str)}
+                      className={`mx-auto w-9 h-9 rounded-xl text-sm font-medium transition-all flex items-center justify-center
+                        ${isSelected ? 'bg-blue-600 text-white' :
+                          isPast ? 'text-slate-200 cursor-default' :
+                          isToday ? 'border-2 border-blue-400 text-blue-600 font-bold' :
+                          'text-slate-700 hover:bg-blue-50'}`}
                     >
-                      <span className="text-xs">{d.toLocaleDateString('pl-PL', { weekday: 'short' })}</span>
-                      <span className="text-lg font-bold">{d.getDate()}</span>
+                      {d.getDate()}
                     </button>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
             <p className="text-sm font-semibold text-slate-700 mb-3">Godzina rozpoczęcia</p>
