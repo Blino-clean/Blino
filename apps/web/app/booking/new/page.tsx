@@ -14,9 +14,9 @@ const SERVICES = [
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 const RATE = 65; // zł/h
 
-function getNext14Days() {
+function getNext60Days() {
   const days = [];
-  for (let i = 1; i <= 14; i++) {
+  for (let i = 1; i <= 60; i++) {
     const d = new Date();
     d.setDate(d.getDate() + i);
     days.push(d);
@@ -46,7 +46,7 @@ function NewBookingPage() {
   const [error, setError] = useState('');
   const [preferredCleaner, setPreferredCleaner] = useState<{ id: string; full_name: string } | null>(null);
 
-  const days = getNext14Days();
+  const days = getNext60Days();
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -258,24 +258,34 @@ function NewBookingPage() {
             <h2 className="text-xl font-bold text-slate-800 mb-5">Data i godzina</h2>
 
             <p className="text-sm font-semibold text-slate-700 mb-3">Wybierz dzień</p>
-            <div className="flex gap-2 overflow-x-auto pb-2 mb-5 -mx-4 px-4">
-              {days.map(d => {
+            <div className="flex gap-2 overflow-x-auto pb-2 mb-5 -mx-4 px-4 items-end">
+              {days.map((d, i) => {
                 const str = d.toISOString().split('T')[0];
                 const isSelected = date === str;
+                const prevD = days[i - 1];
+                const isNewMonth = i === 0 || d.getMonth() !== prevD.getMonth();
+                const today = new Date();
+                const showYear = d.getFullYear() !== today.getFullYear();
                 return (
-                  <button
-                    key={str}
-                    onClick={() => setDate(str)}
-                    className={`flex-shrink-0 flex flex-col items-center p-3 rounded-xl min-w-[60px] border transition-all ${
-                      isSelected
-                        ? 'bg-blue-600 border-blue-600 text-white'
-                        : 'bg-white border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    <span className="text-xs">{d.toLocaleDateString('pl-PL', { weekday: 'short' })}</span>
-                    <span className="text-lg font-bold">{d.getDate()}</span>
-                    <span className="text-xs">{d.toLocaleDateString('pl-PL', { month: 'short' })}</span>
-                  </button>
+                  <div key={str} className="flex flex-col items-center flex-shrink-0">
+                    {isNewMonth && (
+                      <div className="text-xs font-bold text-slate-400 uppercase mb-1 w-full text-center whitespace-nowrap">
+                        {d.toLocaleDateString('pl-PL', { month: 'short' })}{showYear ? ` ${d.getFullYear()}` : ''}
+                      </div>
+                    )}
+                    {!isNewMonth && <div className="mb-1 h-4" />}
+                    <button
+                      onClick={() => setDate(str)}
+                      className={`flex flex-col items-center p-3 rounded-xl min-w-[60px] border transition-all ${
+                        isSelected
+                          ? 'bg-blue-600 border-blue-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <span className="text-xs">{d.toLocaleDateString('pl-PL', { weekday: 'short' })}</span>
+                      <span className="text-lg font-bold">{d.getDate()}</span>
+                    </button>
+                  </div>
                 );
               })}
             </div>
