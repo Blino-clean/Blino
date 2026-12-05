@@ -10,27 +10,15 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    const { error, data } = await supabase.auth.signInWithPassword({ email, password });
+  const { error, data } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setError('Nieprawidłowy e-mail lub hasło.');
       setLoading(false);
       return;
     }
-    const userId = data.user!.id;
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .single();
-    
-    const role = profile?.role || 'client';
-    const dest = role === 'manager' || role === 'owner' ? '/admin' : 
-                 role === 'cleaner' ? '/jobs' : '/dashboard';
+    const userEmail = data.user!.email || '';
+    const managerEmails = ['blinostart@gmail.com'];
+    const dest = managerEmails.includes(userEmail) ? '/admin' : '/dashboard';
     router.push(dest);
   }
   return (
