@@ -53,3 +53,57 @@ export default function LoginPage() {
                 placeholder="jan@kowalski.pl"
                 required
                 autoComplete="email"
+                className="input-field"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between items-center mb-1.5">
+                <label className="block text-sm font-medium text-slate-700">Hasło</label>
+                <Link href="/forgot-password" className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+                  Nie pamiętasz hasła?
+                </Link>
+              </div>
+              <input
+                type="password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                autoComplete="current-password"
+                className="input-field"
+              />
+            </div>
+            <button type="submit" disabled={loading} className="btn-primary mt-2">
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Spinner /> Logowanie...
+                </span>
+              ) : 'Zaloguj się'}
+            </button>
+          </form>
+        </div>
+        <p className="text-center text-sm text-slate-500 mt-6">
+          Nie masz konta?{' '}
+          <Link href="/register" className="text-blue-600 hover:text-blue-700 font-semibold">
+            Zarejestruj się
+          </Link>
+        </p>
+        <p className="text-center text-xs text-slate-400 mt-8">
+          Jesteś sprzątaczką?{' '}
+          <Link href="/register?role=cleaner" className="text-slate-500 underline hover:text-slate-700">
+            Dołącz do zespołu →
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+    </svg>
+  );
+}
