@@ -111,6 +111,23 @@ function NewBookingPage() {
         .update({ status: 'paid', paid_at: new Date().toISOString() })
         .eq('id', bookingInsert.id);
 
+      // Send confirmation email (non-blocking)
+      fetch('/api/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'booking_confirmed',
+          data: {
+            email: userData.user?.email,
+            name: userData.user?.user_metadata?.full_name?.split(' ')[0] || 'Kliencie',
+            date,
+            time,
+            address: addr ? `${addr.street}, ${addr.city}` : '',
+            price,
+          },
+        }),
+      }).catch(() => {});
+
       // Trigger assign-cleaner (non-blocking)
       fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`, {
         method: 'POST',
