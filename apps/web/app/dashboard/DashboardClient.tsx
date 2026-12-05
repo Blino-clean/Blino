@@ -389,9 +389,9 @@ export default function DashboardClient({
 }
 
 function buildCalendarTimes(date: string, time: string, durationHours: number) {
-  // date = "2026-12-08", time = "12:00"
-  const [h, m] = time.split(':').map(Number);
-  const start = new Date(`${date}T${time}:00`);
+  // date = "2026-12-08", time = "12:00" or "12:00:00"
+  const normalizedTime = time.substring(0, 5);
+  const start = new Date(`${date}T${normalizedTime}:00`);
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
   const fmt = (d: Date) =>
     d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
