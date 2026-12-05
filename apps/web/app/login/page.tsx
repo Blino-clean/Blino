@@ -21,9 +21,16 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
-    // Pobierz rolę → middleware i tak przekieruje, ale odświeżamy żeby to zadziałało
-    router.refresh();
-    router.push('/');
+        const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', (await supabase.auth.getUser()).data.user!.id)
+      .single();
+    
+    const role = profile?.role || 'client';
+    const dest = role === 'manager' || role === 'owner' ? '/admin' : 
+                 role === 'cleaner' ? '/jobs' : '/dashboard';
+    router.push(dest);
   }
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
