@@ -19,12 +19,24 @@ export default async function DashboardPage() {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
+      // Try profiles table first, fall back to auth metadata
       const { data: profileData } = await supabase
         .from('profiles')
         .select('id, full_name, role, phone')
         .eq('id', user.id)
         .single();
-      profile = profileData;
+
+      if (profileData) {
+        profile = profileData;
+      } else {
+        // Fallback: build profile from auth user metadata
+        profile = {
+          id: user.id,
+          full_name: user.user_metadata?.full_name || null,
+          role: user.user_metadata?.role || 'client',
+          phone: user.user_metadata?.phone || null,
+        };
+      }
     }
   } catch {}
 
