@@ -12,10 +12,10 @@ type Address = {
   city: string;
   postal_code: string;
   floor?: string;
-  notes?: string;
+  access_notes?: string;
   is_default: boolean;
 };
-const EMPTY_FORM = { label: '', street: '', city: '', postal_code: '', floor: '', notes: '' };
+const EMPTY_FORM = { label: '', street: '', city: '', postal_code: '', floor: '', access_notes: '' };
 export default function AddressesPage() {
   const router = useRouter();
   const supabase = getSupabaseClient();
@@ -102,7 +102,7 @@ export default function AddressesPage() {
             <p className="text-sm text-slate-600">{addr.street}</p>
             <p className="text-sm text-slate-600">{addr.postal_code} {addr.city}</p>
             {addr.floor && <p className="text-xs text-slate-400 mt-0.5">Piętro: {addr.floor}</p>}
-            {addr.notes && <p className="text-xs text-slate-400 mt-0.5">📝 {addr.notes}</p>}
+            {addr.access_notes && <p className="text-xs text-slate-400 mt-0.5">📝 {addr.access_notes}</p>}
             {!addr.is_default && (
               <button
                 onClick={() => handleSetDefault(addr.id)}
@@ -173,8 +173,8 @@ export default function AddressesPage() {
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Uwagi dla sprzątaczki</label>
                 <textarea
-                  value={form.notes}
-                  onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+                  value={form.access_notes}
+                  onChange={e => setForm(f => ({ ...f, access_notes: e.target.value }))}
                   placeholder="Kod do domofonu: 1234, pies nie gryzie..."
                   rows={2}
                   className="input-field text-sm resize-none"
