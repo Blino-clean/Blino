@@ -388,12 +388,94 @@ export default function DashboardClient({
   );
 }
 
+function buildCalendarTimes(date: string, time: string, durationHours: number) {
+  // date = "2026-12-08", time = "12:00"
+  const [h, m] = time.split(':').map(Number);
+  const start = new Date(`${date}T${time}:00`);
+  const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
+  const fmt = (d: Date) =>
+    d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  return { start: fmt(start), end: fmt(end) };
+}
+
+function AddToCalendar({ booking: b }: { booking: Booking }) {
+  const [open, setOpen] = useState(false);
+  const hours = b.duration_hours ?? 1;
+  const { start, end } = buildCalendarTimes(b.scheduled_date, b.scheduled_time, hours);
+  const title = encodeURIComponent(`Sprzątanie blino — ${SERVICE_LABELS[b.service_type] ?? b.service_type}`);
+  const addr = b.address_snapshot ? `${b.address_snapshot.street}, ${b.address_snapshot.city}` : '';
+  const details = encodeURIComponent(`Rezerwacja blino\nAdres: ${addr}\nCena: ${b.total_price?.toFixed(2)} zł`);
+  const location = encodeURIComponent(addr);
+
+  const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}&location=${location}`;
+
+  function downloadIcs() {
+    const icsContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//blino//PL',
+      'BEGIN:VEVENT',
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      `SUMMARY:Sprzątanie blino — ${decodeURIComponent(title.replace(/\+/g,' '))}`,
+      `DESCRIPTION:Rezerwacja blino\\nAdres: ${addr}\\nCena: ${b.total_price?.toFixed(2)} zł`,
+      `LOCATION:${addr}`,
+      `UID:blino-${b.id}@blino.pl`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `blino-sprzatanie.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setOpen(false);
+  }
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="text-xs text-slate-500 font-medium hover:text-slate-700 flex items-center gap-1"
+      >
+        📅 Kalendarz
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 bottom-6 z-20 w-44 bg-white rounded-xl shadow-lg border border-slate-100 py-1 text-sm overflow-hidden">
+            <a
+              href={googleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-slate-700"
+              onClick={() => setOpen(false)}
+            >
+              <span>🗓️</span> Google Calendar
+            </a>
+            <button
+              onClick={downloadIcs}
+              className="flex items-center gap-2 px-4 py-2.5 hover:bg-slate-50 text-slate-700 w-full text-left"
+            >
+              <span>📥</span> Apple / Outlook
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function BookingCard({ booking: b, canReview, onReview }: {
   booking: Booking;
   canReview?: boolean;
   onReview?: () => void;
 }) {
   const status = STATUS_CONFIG[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+  const isUpcoming = ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status);
 
   return (
     <div className="card p-4">
@@ -424,8 +506,9 @@ function BookingCard({ booking: b, canReview, onReview }: {
       )}
 
       <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
-        <span className="text-sm font-bold text-slate-800">{b.total_price.toFixed(2)} zł</span>
-        <div className="flex gap-3">
+        <span className="text-sm font-bold text-slate-800">{b.total_price?.toFixed(2)} zł</span>
+        <div className="flex gap-3 items-center">
+          {isUpcoming && <AddToCalendar booking={b} />}
           {canReview && onReview && (
             <button
               onClick={onReview}
