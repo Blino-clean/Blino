@@ -17,6 +17,18 @@ export default async function DashboardPage() {
   let totalPackageCleanings = 0;
 
   try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('id, full_name, role, phone')
+        .eq('id', user.id)
+        .single();
+      profile = profileData;
+    }
+  } catch {}
+
+  try {
     const { data: bookingsData } = await supabase
       .from('bookings')
       .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, cleaner:profiles!bookings_cleaner_id_fkey(full_name, phone)')
