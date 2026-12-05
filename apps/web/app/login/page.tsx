@@ -15,12 +15,17 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-        const { data: { user } } = await supabase.auth.getUser();
+    const { error, data } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setError('Nieprawidłowy e-mail lub hasło.');
+      setLoading(false);
+      return;
+    }
+    const userId = data.user!.id;
     const { data: profile } = await supabase
       .from('profiles')
       .select('role')
-      .eq('id', user!.id)
+      .eq('id', userId)
       .single();
     
     const role = profile?.role || 'client';
