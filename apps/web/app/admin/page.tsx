@@ -13,9 +13,10 @@ export default async function AdminPage() {
 
   let bookings = [];
   let cleaners = [];
+  let profile = null;
 
   try {
-    const { data } = await supabase.from('bookings').select('*').order('created_at', { ascending: false }).limit(50);
+    const { data } = await supabase.from('bookings').select('*, client:profiles!bookings_client_id_fkey(id,full_name,phone), cleaner:profiles!bookings_cleaner_id_fkey(id,full_name)').order('created_at', { ascending: false }).limit(50);
     bookings = data || [];
   } catch {}
 
@@ -24,5 +25,19 @@ export default async function AdminPage() {
     cleaners = data || [];
   } catch {}
 
-  return <AdminClient bookings={bookings} cleaners={cleaners} />;
+  const today = new Date().toISOString().slice(0, 10);
+  const thisMonth = new Date().toISOString().slice(0, 7);
+
+  const todayCount = bookings.filter(b => b.scheduled_date === today).length;
+  const monthRevenue = bookings
+    .filter(b => b.created_at?.startsWith(thisMonth))
+    .reduce((sum, b) => sum + (b.total_price || 0), 0);
+  const monthPayout = bookings
+    .filter(b => b.status === 'completed' && b.created_at?.startsWith(thisMonth))
+    .reduce((sum, b) => sum + (b.cleaner_price || 0), 0);
+  const monthCommission = monthRevenue * 0.18;
+
+  const stats = { todayCount, monthRevenue, monthPayout, monthCommission };
+
+  return <AdminClient profile={profile} bookings={bookings} cleaners={cleaners} stats={stats} />;
 }
