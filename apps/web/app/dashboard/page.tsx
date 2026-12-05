@@ -41,12 +41,16 @@ export default async function DashboardPage() {
   } catch {}
 
   try {
-    const { data: bookingsData } = await supabase
-      .from('bookings')
-      .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, cleaner:profiles!bookings_cleaner_id_fkey(full_name, phone)')
-      .order('scheduled_date', { ascending: false })
-      .limit(20);
-    bookings = bookingsData || [];
+    const { data: { user: bookingUser } } = await supabase.auth.getUser();
+    if (bookingUser) {
+      const { data: bookingsData } = await supabase
+        .from('bookings')
+        .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, supplies_by_cleaner, cleaner:profiles!bookings_cleaner_id_fkey(full_name, phone)')
+        .eq('client_id', bookingUser.id)
+        .order('scheduled_date', { ascending: false })
+        .limit(20);
+      bookings = bookingsData || [];
+    }
   } catch {}
 
   try {
