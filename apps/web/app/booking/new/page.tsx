@@ -113,7 +113,7 @@ function NewBookingPage() {
     if (!time) { setError('Wybierz godzinę.'); return; }
 
     setLoading(true);
-    const { data: user{t('date_row')} } = await supabase.auth.getUser();
+    const { data: userData } = await supabase.auth.getUser();
     const addr = addresses.find(a => a.id === addressId);
 
     const { error: err } = await supabase.from('bookings').insert({
@@ -134,7 +134,7 @@ function NewBookingPage() {
       } : {},
     });
 
-    if (err) { setLoading(false); setError('{t('order_error')}'); return; }
+    if (err) { setLoading(false); setError(t('order_error')); return; }
 
     // Pobierz ID nowego zamówienia
     const { data: newBooking } = await supabase
@@ -297,7 +297,7 @@ function NewBookingPage() {
               </div>
             </div>
 
-            <p className="text-sm font-semibold text-slate-700 mb-3">{t('time_row')} rozpoczęcia</p>
+            <p className="text-sm font-semibold text-slate-700 mb-3">{t('start_time')}</p>
             <div className="grid grid-cols-4 gap-2 mb-6">
               {TIME_SLOTS.map(t => (
                 <button key={t} onClick={() => setTime(t)}
@@ -400,12 +400,12 @@ function NewBookingPage() {
             )}
 
             <div className="card p-5 space-y-4 mb-6">
-              <Row label="{t('service_row')}" value={SERVICES.find(s => s.id === service)?.label ?? service} />
-              <Row label="{t('address_row')}" value={(() => { const a = addresses.find(a => a.id === addressId); return a ? `${a.street}, ${a.city}` : '—'; })()} />
+              <Row label={t('service_row')} value={SERVICES.find(s => s.id === service)?.label ?? service} />
+              <Row label={t('address_row')} value={(() => { const a = addresses.find(a => a.id === addressId); return a ? `${a.street}, ${a.city}` : '—'; })()} />
               <Row label="Data" value={date ? new Date(date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) : '—'} />
               <Row label="Godzina" value={time} />
-              <Row label="{t('duration_row')}" value={`${hours} godz.`} />
-              <Row label="{t('supplies_row')}" value={suppliesOption === 'cleaner' ? `{t('cleaner_row')} przynosi (+${SUPPLIES_FEE} zł)` : 'Własne środki'} />
+              <Row label={t('duration_row')} value={`${hours} godz.`} />
+              <Row label={t('supplies_row')} value={suppliesOption === 'cleaner' ? (t('cleaner_brings') + ' (+' + SUPPLIES_FEE + ' zł)') : t('own_supplies')} />
               <Row label="Sprzątaczka" value={selectedCleaner ? selectedCleaner.full_name : '{t('auto_assign')}'} />
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
