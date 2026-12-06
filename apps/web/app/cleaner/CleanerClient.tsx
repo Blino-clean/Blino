@@ -35,6 +35,12 @@ function formatShort(d: string) {
   return new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
 }
 
+const WARSAW_DISTRICTS = [
+  'Bemowo','Białołęka','Bielany','Mokotów','Ochota','Praga-Południe','Praga-Północ',
+  'Rembertów','Śródmieście','Targówek','Ursus','Ursynów','Wawer','Wesoła',
+  'Wilanów','Włochy','Wola','Żoliborz',
+];
+
 export default function CleanerClient({ profile, bookings, calendarEvents: initEvents, reports: initReports }) {
   const supabase = getSupabaseClient();
   const [tab, setTab] = useState<'bookings'|'calendar'|'reports'|'earnings'>('bookings');
@@ -42,6 +48,9 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
   const [events, setEvents] = useState(initEvents);
   const [reports, setReports] = useState(initReports);
   const [actionLoading, setActionLoading] = useState<string|null>(null);
+  const [districts, setDistricts] = useState<string[]>(profile.districts ?? []);
+  const [districtsSaving, setDistrictsSaving] = useState(false);
+  const [districtsSaved, setDistrictsSaved] = useState(false);
 
   const [showEventForm, setShowEventForm] = useState(false);
   const [eventForm, setEventForm] = useState({ title:'', date:'', time_start:'', time_end:'', type:'note', notes:'' });
@@ -105,6 +114,14 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
     }
   }
 
+  async function saveDistricts() {
+    setDistrictsSaving(true);
+    await supabase.from('profiles').update({ districts }).eq('id', profile.id);
+    setDistrictsSaving(false);
+    setDistrictsSaved(true);
+    setTimeout(() => setDistrictsSaved(false), 2500);
+  }
+
   const inp = "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white";
 
   return (
@@ -144,7 +161,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
 
       <div className="bg-white border-b border-slate-100 sticky top-14 z-10">
         <div className="max-w-lg mx-auto px-4 flex gap-1 overflow-x-auto">
-          {[{id:'bookings',label:'🧹 Zlecenia'},{id:'calendar',label:'📅 Kalendarz'},{id:'reports',label:'📋 Zgłoszenia'},{id:'earnings',label:'💰 Zarobki'}].map(t => (
+          {[{id:'bookings',label:'🧹 Zlecenia'},{id:'calendar',label:'📅 Kalendarz'},{id:'reports',label:'📋 Zgłoszenia'},{id:'earnings',label:'💰 Zarobki'},{id:'settings',label:'⚙️ Ustawienia'}].map(t => (
             <button key={t.id} onClick={() => setTab(t.id as any)}
               className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab===t.id?'border-blue-600 text-blue-600':'border-transparent text-slate-500 hover:text-slate-700'}`}>
               {t.label}
@@ -266,6 +283,31 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
             </div>
           ))}
         </>)}
+
+        {tab === 'settings' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5">
+              <h3 className="font-semibold text-slate-800 mb-1">Moje dzielnice</h3>
+              <p className="text-sm text-slate-500 mb-4">Zaznacz dzielnice, w których chcesz pracować. System będzie przydzielał Ci zlecenia z tych obszarów.</p>
+              <div className="grid grid-cols-2 gap-2 mb-5">
+                {WARSAW_DISTRICTS.map(d => {
+                  const active = districts.includes(d);
+                  return (
+                    <button key={d} type="button"
+                      onClick={() => setDistricts(arr => active ? arr.filter(x => x !== d) : [...arr, d])}
+                      className={`py-2.5 px-3 rounded-xl text-sm font-medium border text-left transition-all ${active ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'}`}>
+                      {active ? '✓ ' : ''}{d}
+                    </button>
+                  );
+                })}
+              </div>
+              <button onClick={saveDistricts} disabled={districtsSaving}
+                className="w-full py-3 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
+                {districtsSaved ? '✓ Zapisano!' : districtsSaving ? 'Zapisuję...' : 'Zapisz dzielnice'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {tab === 'earnings' && (<>
           <div className="grid grid-cols-2 gap-3">
