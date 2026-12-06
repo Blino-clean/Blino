@@ -3,6 +3,8 @@ import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
+import { useLang } from '../../lib/useLang';
+import LangSwitcher from '../../components/LangSwitcher';
 
 type Role = 'client' | 'cleaner';
 
@@ -14,6 +16,7 @@ function RegisterPage() {
   const router = useRouter();
   const params = useSearchParams();
   const supabase = getSupabaseClient();
+  const { t } = useLang();
 
   const [role, setRole] = useState<Role>('client');
   const [fullName, setFullName] = useState('');
@@ -33,9 +36,9 @@ function RegisterPage() {
     e.preventDefault();
     setError('');
 
-    if (!fullName.trim()) { setError('Imię i nazwisko jest wymagane.'); return; }
-    if (password.length < 8) { setError('Hasło musi mieć minimum 8 znaków.'); return; }
-    if (password !== confirm) { setError('Hasła nie są identyczne.'); return; }
+    if (!fullName.trim()) { setError(t('error_name_required')); return; }
+    if (password.length < 8) { setError(t('error_password_short')); return; }
+    if (password !== confirm) { setError(t('error_password_mismatch')); return; }
 
     setLoading(true);
 
@@ -51,7 +54,7 @@ function RegisterPage() {
 
     if (error) {
       if (error.message.includes('already registered')) {
-        setError('Ten e-mail jest już zarejestrowany. Zaloguj się.');
+        setError(t('error_email_exists'));
       } else {
         setError(error.message);
       }
@@ -65,19 +68,18 @@ function RegisterPage() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md text-center">
         <div className="text-6xl mb-4">📧</div>
-        <h2 className="text-2xl font-bold text-slate-800 mb-2">Sprawdź e-mail</h2>
+        <h2 className="text-2xl font-bold text-slate-800 mb-2">{t('check_email_title')}</h2>
         <p className="text-slate-500 mb-6">
-          Wysłaliśmy link aktywacyjny na <strong>{email}</strong>.
-          Kliknij w link, żeby aktywować konto.
+          {t('check_email_sub')} <strong>{email}</strong>.{' '}
+          {t('check_email_click')}
         </p>
         {role === 'cleaner' && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-800 text-left">
-            <strong>Jeszcze jeden krok:</strong> po aktywacji konta nasz team zweryfikuje Twój profil
-            (zazwyczaj 24h) zanim otrzymasz pierwsze zlecenie.
+            <strong>🔍</strong> {t('cleaner_verify_note')}
           </div>
         )}
         <Link href="/login" className="btn-primary inline-block w-auto px-8">
-          Przejdź do logowania
+          {t('go_to_login')}
         </Link>
       </div>
     </div>
@@ -90,11 +92,14 @@ function RegisterPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <h1 className="text-5xl font-black text-blue-600 tracking-tight">blino</h1>
-          <p className="text-slate-500 mt-2 text-sm">Czysto, szybko, pewnie.</p>
+          <p className="text-slate-500 mt-2 text-sm">{t('login_subtitle')}</p>
+          <div className="mt-3 flex justify-center">
+            <LangSwitcher />
+          </div>
         </div>
 
         <div className="card p-8">
-          <h2 className="text-xl font-bold text-slate-800 mb-5">Utwórz konto</h2>
+          <h2 className="text-xl font-bold text-slate-800 mb-5">{t('register_title')}</h2>
 
           {/* Role switcher */}
           <div className="flex rounded-xl border border-slate-200 p-1 mb-6 bg-slate-50">
@@ -107,7 +112,7 @@ function RegisterPage() {
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              🏠 Szukam sprzątaczki
+              {t('role_client')}
             </button>
             <button
               type="button"
@@ -118,18 +123,18 @@ function RegisterPage() {
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              🧹 Chcę sprzątać
+              {t('role_cleaner')}
             </button>
           </div>
 
           {/* Cleaner info box */}
           {role === 'cleaner' && (
             <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-5">
-              <p className="text-sm font-semibold text-green-800 mb-2">Dołącz do zespołu Blino</p>
+              <p className="text-sm font-semibold text-green-800 mb-2">{t('cleaner_promo_title')}</p>
               <ul className="text-sm text-green-700 space-y-1">
-                <li>💰 Zarabiasz <strong>82%</strong> wartości każdego zlecenia</li>
-                <li>📅 Sam/a decydujesz o dostępności</li>
-                <li>📱 Zlecenia i płatności przez aplikację</li>
+                <li>💰 {t('cleaner_promo_1')}</li>
+                <li>📅 {t('cleaner_promo_2')}</li>
+                <li>📱 {t('cleaner_promo_3')}</li>
               </ul>
             </div>
           )}
@@ -143,7 +148,7 @@ function RegisterPage() {
           <form onSubmit={handleRegister} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Imię i nazwisko
+                {t('field_name')}
               </label>
               <input
                 type="text"
@@ -157,7 +162,7 @@ function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                E-mail
+                {t('field_email')}
               </label>
               <input
                 type="email"
@@ -172,7 +177,7 @@ function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Telefon <span className="text-slate-400 font-normal">(opcjonalnie)</span>
+                {t('field_phone')} <span className="text-slate-400 font-normal">({t('field_optional')})</span>
               </label>
               <input
                 type="tel"
@@ -185,13 +190,13 @@ function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Hasło
+                {t('field_password')}
               </label>
               <input
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="min. 8 znaków"
+                placeholder={t('field_password_min')}
                 required
                 autoComplete="new-password"
                 className="input-field"
@@ -200,7 +205,7 @@ function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Powtórz hasło
+                {t('field_password_repeat')}
               </label>
               <input
                 type="password"
@@ -212,31 +217,31 @@ function RegisterPage() {
                 className={`input-field ${confirm && confirm !== password ? 'border-red-300 focus:ring-red-400' : ''}`}
               />
               {confirm && confirm !== password && (
-                <p className="text-xs text-red-500 mt-1">Hasła nie są identyczne</p>
+                <p className="text-xs text-red-500 mt-1">{t('passwords_mismatch')}</p>
               )}
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary mt-2">
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Spinner /> Tworzenie konta...
+                  <Spinner /> {t('register_creating')}
                 </span>
-              ) : role === 'client' ? 'Zarejestruj się' : 'Dołącz do zespołu'}
+              ) : role === 'client' ? t('register_btn_client') : t('register_btn_cleaner')}
             </button>
 
             <p className="text-xs text-slate-400 text-center pt-1">
-              Rejestrując się akceptujesz{' '}
-              <a href="/regulamin" className="underline hover:text-slate-600">Regulamin</a>
+              {t('register_terms')}{' '}
+              <a href="/regulamin" className="underline hover:text-slate-600">{t('terms_link')}</a>
               {' '}i{' '}
-              <a href="/prywatnosc" className="underline hover:text-slate-600">Politykę prywatności</a>
+              <a href="/prywatnosc" className="underline hover:text-slate-600">{t('privacy_link')}</a>
             </p>
           </form>
         </div>
 
         <p className="text-center text-sm text-slate-500 mt-6">
-          Masz już konto?{' '}
+          {t('already_account')}{' '}
           <Link href="/login" className="text-blue-600 hover:text-blue-700 font-semibold">
-            Zaloguj się
+            {t('login_btn')}
           </Link>
         </p>
       </div>
