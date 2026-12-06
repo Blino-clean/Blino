@@ -160,9 +160,10 @@ export default function DashboardClient({
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewBooking, setReviewBooking] = useState<Booking | null>(null);
   const [reviewed, setReviewed] = useState<Set<string>>(new Set());
+  const [cancelledIds, setCancelledIds] = useState<Set<string>>(new Set());
 
   const upcoming = bookings.filter(b =>
-    ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status)
+    ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status) && !cancelledIds.has(b.id)
   );
   const history = bookings.filter(b =>
     ['completed', 'cancelled', 'refunded'].includes(b.status)
@@ -314,7 +315,7 @@ export default function DashboardClient({
               </div>
             ) : (
               <div className="space-y-3">
-                {upcoming.map(b => <BookingCard key={b.id} booking={b} canReview={false} onCancel={() => window.location.reload()} />)}
+                {upcoming.map(b => <BookingCard key={b.id} booking={b} canReview={false} onCancel={() => setCancelledIds(s => new Set(s).add(b.id))} />)}
               </div>
             )
           )}
