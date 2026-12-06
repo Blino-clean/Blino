@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
+import { redirect } from 'next/navigation';
 import DashboardClient from './DashboardClient';
 
 export default async function DashboardPage() {
@@ -18,27 +19,30 @@ export default async function DashboardPage() {
 
   try {
     const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      // Try profiles table first, fall back to auth metadata
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('id, full_name, role, phone')
-        .eq('id', user.id)
-        .single();
+    if (!user) redirect('/login');
 
-      if (profileData) {
-        profile = profileData;
-      } else {
-        // Fallback: build profile from auth user metadata
-        profile = {
-          id: user.id,
-          full_name: user.user_metadata?.full_name || null,
-          role: user.user_metadata?.role || 'client',
-          phone: user.user_metadata?.phone || null,
-        };
-      }
+    const { data: profileData } = await supabase
+      .from('profiles')
+      .select('id, full_name, role, phone')
+      .eq('id', user.id)
+      .single();
+
+    if (profileData) {
+      profile = profileData;
+      // Sprzątaczki trafiają do swojego panelu
+      if (profileData.role === 'cleaner') redirect('/cleaner');
+    } else {
+      profile = {
+        id: user.id,
+        full_name: user.user_metadata?.full_name || null,
+        role: user.user_metadata?.role || 'client',
+        phone: user.user_metadata?.phone || null,
+      };
     }
-  } catch {}
+  } catch (e) {
+    // redirect() throws — przepuść dalej
+    throw e;
+  }
 
   try {
     const { data: { user: bookingUser } } = await supabase.auth.getUser();
