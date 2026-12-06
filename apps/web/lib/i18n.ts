@@ -9,14 +9,9 @@ export const LANGUAGES = [
 ];
 export type Lang = 'pl' | 'en' | 'uk' | 'ru' | 'de' | 'es' | 'fr';
 export const T = {
-  login_title:{ pl:'Zaloguj sie', en:'Sign in', uk:'Увійти', ru:'Войти', de:'Anmelden', es:'Iniciar sesion', fr:'Se connecter' },
   login_email:{ pl:'E-mail', en:'Email', uk:'Пошта', ru:'Почта', de:'E-Mail', es:'Correo', fr:'E-mail' },
   login_password:{ pl:'Haslo', en:'Password', uk:'Пароль', ru:'Пароль', de:'Passwort', es:'Contrasena', fr:'Mot de passe' },
-  login_btn:{ pl:'Zaloguj sie', en:'Sign in', uk:'Увійти', ru:'Войти', de:'Anmelden', es:'Iniciar sesion', fr:'Se connecter' },
   login_no_account:{ pl:'Nie masz konta?', en:"Don't have an account?", uk:'Немає акаунту?', ru:'Нет аккаунта?', de:'Kein Konto?', es:'Sin cuenta?', fr:'Pas de compte?' },
-  register_link:{ pl:'Zarejestruj sie', en:'Register', uk:'Зареєструватися', ru:'Зарегистрироваться', de:'Registrieren', es:'Registrate', fr:"S'inscrire" },
-  forgot_password:{ pl:'Zapomniales hasla?', en:'Forgot password?', uk:'Забули пароль?', ru:'Забыли пароль?', de:'Passwort vergessen?', es:'Olvidaste tu contrasena?', fr:'Mot de passe oublie?' },
-  register_title:{ pl:'Utworz konto', en:'Create account', uk:'Створити акаунт', ru:'Создать аккаунт', de:'Konto erstellen', es:'Crear cuenta', fr:'Creer un compte' },
   register_name:{ pl:'Imie i nazwisko', en:'Full name', uk:'Imja ta prizvyshe', ru:'Имя и фамилия', de:'Vor- und Nachname', es:'Nombre completo', fr:'Nom complet' },
   register_btn:{ pl:'Zarejestruj sie', en:'Register', uk:'Зареєструватися', ru:'Зарегистрироваться', de:'Registrieren', es:'Registrate', fr:"S'inscrire" },
   have_account:{ pl:'Masz juz konto?', en:'Already have an account?', uk:'Вже є акаунт?', ru:'Уже есть аккаунт?', de:'Schon ein Konto?', es:'Ya tienes cuenta?', fr:'Deja un compte?' },
