@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
-import LangSwitcher from '../../components/LangSwitcher';
+import { LangSwitcher } from '../../components/LangSwitcher';
 
 type Role = 'client' | 'cleaner';
 
