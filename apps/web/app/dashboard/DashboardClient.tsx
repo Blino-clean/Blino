@@ -243,13 +243,13 @@ export default function DashboardClient({
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-xl">🌿</div>
                 <div>
-                  <p className="text-sm font-semibold text-green-800">Saldo pakietu</p>
-                  <p className="text-xs text-green-600">Sprzątania opłacone z góry</p>
+                  <p className="text-sm font-semibold text-green-800">{t('packages')}</p>
+                  <p className="text-xs text-green-600">{t('meet_cleaners')}</p>
                 </div>
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold text-green-700">{packageCleaningsLeft}</p>
-                <p className="text-xs text-green-600">pozostało</p>
+                <p className="text-xs text-green-600">{t('completed_count')}</p>
               </div>
             </div>
           </Link>
@@ -260,13 +260,13 @@ export default function DashboardClient({
           <div className="grid grid-cols-3 gap-3">
             <div className="card p-4 text-center">
               <p className="text-2xl font-bold text-slate-800">{upcoming.length}</p>
-              <p className="text-xs text-slate-500 mt-0.5">nadchodzące</p>
+              <p className="text-xs text-slate-500 mt-0.5">{t('upcoming')}</p>
             </div>
             <div className="card p-4 text-center">
               <p className="text-2xl font-bold text-slate-800">
                 {bookings.filter(b => b.status === 'completed').length}
               </p>
-              <p className="text-xs text-slate-500 mt-0.5">ukończone</p>
+              <p className="text-xs text-slate-500 mt-0.5">{t('completed_count')}</p>
             </div>
             <div className="card p-4 text-center">
               <p className="text-2xl font-bold text-slate-800">
@@ -276,7 +276,7 @@ export default function DashboardClient({
                   .toFixed(0)}
                 <span className="text-sm font-normal text-slate-500"> zł</span>
               </p>
-              <p className="text-xs text-slate-500 mt-0.5">wydane</p>
+              <p className="text-xs text-slate-500 mt-0.5">{t('spent')}</p>
             </div>
           </div>
         )}
@@ -312,7 +312,7 @@ export default function DashboardClient({
             upcoming.length === 0 ? (
               <div className="card p-10 text-center">
                 <div className="text-4xl mb-3">🧹</div>
-                <p className="text-slate-500 text-sm mb-4">Nie masz żadnych nadchodzących zamówień.</p>
+                <p className="text-slate-500 text-sm mb-4">{t('no_upcoming')}</p>
                 <Link href="/booking/new" className="btn-primary inline-block w-auto px-6 text-sm">
                   {t('book_now')}
                 </Link>
@@ -367,7 +367,7 @@ export default function DashboardClient({
               </div>
             </div>
             <Link href="/cleaners" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
-              Zobacz →
+              {t('see')} →
             </Link>
           </div>
 
@@ -375,11 +375,11 @@ export default function DashboardClient({
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-xl">📍</div>
               <div>
-                <p className="font-semibold text-slate-800 text-sm">Moje adresy</p>
+                <p className="font-semibold text-slate-800 text-sm">{t('my_addresses')}</p>
                 <p className="text-xs text-slate-500">
                   {addresses.length === 0
-                    ? 'Dodaj adres przed zamówieniem'
-                    : `${addresses.length} ${addresses.length === 1 ? 'adres' : 'adresy'}`}
+                    ? t('add_address_first')
+                    : `${addresses.length} ${t('address_row')}`}
                 </p>
               </div>
             </div>
@@ -447,7 +447,7 @@ function AddToCalendar({ booking: b }: { booking: Booking }) {
         onClick={() => setOpen(o => !o)}
         className="text-xs text-slate-500 font-medium hover:text-slate-700 flex items-center gap-1"
       >
-        📅 Kalendarz
+        {t('add_to_calendar')}
       </button>
       {open && (
         <>
@@ -535,12 +535,12 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
               onClick={onReview}
               className="text-xs text-amber-600 font-semibold hover:text-amber-700 flex items-center gap-1"
             >
-              ★ Oceń
+              ★ {t('rate')}
             </button>
           )}
           {b.status === 'completed' && (
             <button className="text-xs text-blue-600 font-semibold hover:text-blue-700">
-              Zamów ponownie
+              {t('reorder')}
             </button>
           )}
           {canCancel && (
@@ -548,7 +548,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
               onClick={() => setShowConfirm(true)}
               className="text-xs text-red-500 font-semibold hover:text-red-700"
             >
-              Anuluj
+              {t('cancel')}
             </button>
           )}
         </div>
