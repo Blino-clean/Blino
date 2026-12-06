@@ -37,6 +37,9 @@ const TEST_MODE = true;
 
 export default function PackagesClient({ userId, packageDefs, myPackages }: Props) {
   const { t, lang } = useLang();
+
+  const pkgName = (cleanings: number) =>
+    t('pkg_name').replace('{n}', String(cleanings));
   const [buying, setBuying] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
         purchased_at: data.purchased_at,
         remaining_value: pkg.cleanings * pkg.price_each,
       }, ...prev]);
-      setSuccess(`✅ ${pkg.name} — ${pkg.cleanings} ${t('cleanings_available')}`);
+      setSuccess(`✅ ${pkgName(pkg.cleanings)} — ${pkg.cleanings} ${t('cleanings_available')}`);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -120,7 +123,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
             {activePackages.map(pkg => (
               <div key={pkg.package_id} className="mt-3">
                 <div className="flex justify-between text-xs text-green-700 mb-1">
-                  <span>{pkg.package_name}</span>
+                  <span>{pkgName(pkg.total_cleanings)}</span>
                   <span>{pkg.remaining} / {pkg.total_cleanings}</span>
                 </div>
                 <div className="h-2 bg-green-200 rounded-full overflow-hidden">
@@ -150,7 +153,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
                   {isBest && <div className="absolute top-0 right-0 bg-purple-500 text-white text-xs font-bold px-3 py-1 rounded-bl-xl">{t('best_price')}</div>}
                   <div className="flex items-start justify-between">
                     <div>
-                      <p className="text-lg font-bold text-gray-900">{pkg.name}</p>
+                      <p className="text-lg font-bold text-gray-900">{pkgName(pkg.cleanings)}</p>
                       <p className="text-sm text-gray-500 mt-0.5">{pkg.price_each} {t('per_cleaning')}</p>
                     </div>
                     <div className="text-right">
@@ -187,9 +190,9 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
               {localPackages.map(pkg => (
                 <div key={pkg.package_id} className="p-4 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-gray-900">{pkg.package_name}</p>
+                    <p className="text-sm font-medium text-gray-900">{pkgName(pkg.total_cleanings)}</p>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {new Date(pkg.purchased_at).toLocaleDateString(localeMap[lang] ?? 'pl-PL')} · {pkg.price_each} zł/szt.
+                      {new Date(pkg.purchased_at).toLocaleDateString(localeMap[lang] ?? 'pl-PL')} · {pkg.price_each} {t('pkg_per_cleaning')}
                     </p>
                   </div>
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${

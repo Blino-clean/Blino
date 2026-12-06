@@ -376,6 +376,8 @@ export const T = {
   cal_fri:{ pl:'Pt', en:'Fr', uk:'Пт', ru:'Пт', de:'Fr', es:'Vi', fr:'Ve' },
   cal_sat:{ pl:'So', en:'Sa', uk:'Сб', ru:'Сб', de:'Sa', es:'Sá', fr:'Sa' },
   cal_sun:{ pl:'Nd', en:'Su', uk:'Нд', ru:'Вс', de:'So', es:'Do', fr:'Di' },
+  pkg_name:{ pl:'Pakiet {n} sprzątań', en:'Package of {n} cleanings', uk:'Пакет {n} прибирань', ru:'Пакет {n} уборок', de:'Paket mit {n} Reinigungen', es:'Paquete de {n} limpiezas', fr:'Forfait de {n} nettoyages' },
+  pkg_per_cleaning:{ pl:'zł / sprzątanie', en:'zł / cleaning', uk:'зл / прибирання', ru:'зл / уборка', de:'zł / Reinigung', es:'zł / limpieza', fr:'zł / nettoyage' },
 } as const;
 
 export function t(key: keyof typeof T, lang: Lang): string {
