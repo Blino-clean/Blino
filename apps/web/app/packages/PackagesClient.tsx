@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@supabase/ssr';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
@@ -37,6 +38,7 @@ const TEST_MODE = true;
 
 export default function PackagesClient({ userId, packageDefs, myPackages }: Props) {
   const { t, lang } = useLang();
+  const router = useRouter();
 
   const pkgName = (cleanings: number) =>
     t('pkg_name').replace('{n}', String(cleanings));
@@ -90,8 +92,9 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
 
   return (
     <div className="min-h-screen bg-gray-50 pb-16">
-      <div className="bg-white border-b px-4 py-4 flex items-center justify-between">
-        <div>
+      <div className="bg-white border-b px-4 py-4 flex items-center gap-3">
+        <button onClick={() => router.push('/dashboard')} className="text-slate-400 hover:text-slate-600 text-xl flex-shrink-0">←</button>
+        <div className="flex-1">
           <h1 className="text-xl font-bold text-gray-900">{t('packages_title')}</h1>
           <p className="text-sm text-gray-500 mt-0.5">{t('packages_subtitle')}</p>
         </div>
