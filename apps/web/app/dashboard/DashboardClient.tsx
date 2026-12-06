@@ -88,7 +88,7 @@ function ReviewModal({ booking, onClose, onDone }: {
           </div>
 
           <button type="submit" disabled={saving || !score} className="btn-primary disabled:opacity-50">
-            {saving ? '{t('saving')}' : '{t('submit_review')}'}
+            {saving ? t('saving') : t('submit_review')}
           </button>
         </form>
       </div>
@@ -577,7 +577,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
                 disabled={cancelling}
                 className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
               >
-                {cancelling ? '{t('cancelling')}' : '{t('yes_cancel')}'}
+                {cancelling ? t('cancelling') : t('yes_cancel')}
               </button>
             </div>
           </div>

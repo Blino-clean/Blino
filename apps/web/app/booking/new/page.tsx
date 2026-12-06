@@ -406,7 +406,7 @@ function NewBookingPage() {
               <Row label="Godzina" value={time} />
               <Row label={t('duration_row')} value={`${hours} godz.`} />
               <Row label={t('supplies_row')} value={suppliesOption === 'cleaner' ? (t('cleaner_brings') + ' (+' + SUPPLIES_FEE + ' zł)') : t('own_supplies')} />
-              <Row label="Sprzątaczka" value={selectedCleaner ? selectedCleaner.full_name : '{t('auto_assign')}'} />
+              <Row label="Sprzątaczka" value={selectedCleaner ? selectedCleaner.full_name : t('auto_assign')} />
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-slate-800">{t('total')}</span>
@@ -423,7 +423,7 @@ function NewBookingPage() {
             </div>
 
             <button onClick={handleSubmit} disabled={loading} className="btn-primary">
-              {loading ? '{t('placing_order')}' : '{t('place_order')}'}
+              {loading ? t('placing_order') : t('place_order')}
             </button>
           </div>
         )}
