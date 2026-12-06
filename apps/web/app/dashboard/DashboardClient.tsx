@@ -20,7 +20,7 @@ function ReviewModal({ booking, onClose, onDone }: {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!score) { setError('{t('choose_rating')}'); return; }
+    if (!score) { setError(t('choose_rating')); return; }
     setSaving(true);
     const { data: userData } = await supabase.auth.getUser();
     const { error: err } = await supabase.from('reviews').insert({
@@ -31,7 +31,7 @@ function ReviewModal({ booking, onClose, onDone }: {
       comment: comment.trim() || null,
     });
     setSaving(false);
-    if (err) { setError('{t('save_error')}'); return; }
+    if (err) { setError(t('save_error')); return; }
     onDone();
   }
 

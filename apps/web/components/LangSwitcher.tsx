@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from 'react';
-import { LANGUAGES, getLang, setLang, type Lang } from '@/lib/i18n';
+import { LANGUAGES, getLang, setLang, type Lang } from '../lib/i18n';
 
 export function LangSwitcher() {
   const [lang, setLangState] = useState<Lang>('pl');
