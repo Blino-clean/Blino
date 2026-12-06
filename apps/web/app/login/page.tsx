@@ -4,10 +4,13 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
+import { useLang } from '../../lib/useLang';
+import LangSwitcher from '../../components/LangSwitcher';
 
 export default function LoginPage() {
   const router = useRouter();
   const supabase = getSupabaseClient();
+  const { t } = useLang();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -19,7 +22,7 @@ export default function LoginPage() {
     setError('');
     const { error, data } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      setError('Nieprawidłowy e-mail lub hasło.');
+      setError(t('login_error'));
       setLoading(false);
       return;
     }
@@ -34,10 +37,13 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-5xl font-black text-blue-600 tracking-tight">blino</h1>
-          <p className="text-slate-500 mt-2 text-sm">Czysto, szybko, pewnie.</p>
+          <p className="text-slate-500 mt-2 text-sm">{t('login_subtitle')}</p>
+          <div className="mt-3 flex justify-center">
+            <LangSwitcher />
+          </div>
         </div>
         <div className="card p-8">
-          <h2 className="text-xl font-bold text-slate-800 mb-6">Zaloguj się</h2>
+          <h2 className="text-xl font-bold text-slate-800 mb-6">{t('login_title')}</h2>
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">
               {error}
@@ -45,7 +51,7 @@ export default function LoginPage() {
           )}
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">E-mail</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">{t('field_email')}</label>
               <input
                 type="email"
                 value={email}
@@ -58,9 +64,9 @@ export default function LoginPage() {
             </div>
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-sm font-medium text-slate-700">Hasło</label>
+                <label className="block text-sm font-medium text-slate-700">{t('field_password')}</label>
                 <Link href="/forgot-password" className="text-xs text-blue-600 hover:text-blue-700 font-medium">
-                  Nie pamiętasz hasła?
+                  {t('forgot_password')}
                 </Link>
               </div>
               <input
@@ -76,22 +82,22 @@ export default function LoginPage() {
             <button type="submit" disabled={loading} className="btn-primary mt-2">
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Spinner /> Logowanie...
+                  <Spinner /> {t('login_logging')}
                 </span>
-              ) : 'Zaloguj się'}
+              ) : t('login_btn')}
             </button>
           </form>
         </div>
         <p className="text-center text-sm text-slate-500 mt-6">
-          Nie masz konta?{' '}
+          {t('no_account')}{' '}
           <Link href="/register" className="text-blue-600 hover:text-blue-700 font-semibold">
-            Zarejestruj się
+            {t('register_link')}
           </Link>
         </p>
         <p className="text-center text-xs text-slate-400 mt-8">
-          Jesteś sprzątaczką?{' '}
+          {t('cleaner_join')}{' '}
           <Link href="/register?role=cleaner" className="text-slate-500 underline hover:text-slate-700">
-            Dołącz do zespołu →
+            {t('cleaner_join_link')}
           </Link>
         </p>
       </div>
