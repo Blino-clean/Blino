@@ -1,6 +1,8 @@
 // @ts-nocheck
 'use client';
 import { useState, useEffect, Suspense } from 'react';
+import { useLang } from '../../../lib/useLang';
+import { LangSwitcher } from '../../../components/LangSwitcher';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
 
@@ -38,6 +40,7 @@ function NewBookingPage() {
 
   const preferredCleanerIdFromUrl = params.get('cleaner') ?? '';
 
+  const { lang, t } = useLang();
   const [step, setStep] = useState<Step>('service');
   const [service, setService] = useState('standard');
   const [addresses, setAddresses] = useState<any[]>([]);
@@ -110,7 +113,7 @@ function NewBookingPage() {
     if (!time) { setError('Wybierz godzinę.'); return; }
 
     setLoading(true);
-    const { data: userData } = await supabase.auth.getUser();
+    const { data: user{t('date_row')} } = await supabase.auth.getUser();
     const addr = addresses.find(a => a.id === addressId);
 
     const { error: err } = await supabase.from('bookings').insert({
@@ -131,7 +134,7 @@ function NewBookingPage() {
       } : {},
     });
 
-    if (err) { setLoading(false); setError('Błąd podczas składania zamówienia.'); return; }
+    if (err) { setLoading(false); setError('{t('order_error')}'); return; }
 
     // Pobierz ID nowego zamówienia
     const { data: newBooking } = await supabase
@@ -196,7 +199,7 @@ function NewBookingPage() {
         {/* Step 1 — Service */}
         {step === 'service' && (
           <div>
-            <h2 className="text-xl font-bold text-slate-800 mb-5">Wybierz rodzaj sprzątania</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-5">{t('choose_service')}</h2>
             <div className="space-y-3">
               {SERVICES.map(s => (
                 <button key={s.id} onClick={() => setService(s.id)}
@@ -210,14 +213,14 @@ function NewBookingPage() {
                 </button>
               ))}
             </div>
-            <button onClick={() => setStep('address')} className="btn-primary mt-6">Dalej →</button>
+            <button onClick={() => setStep('address')} className="btn-primary mt-6">{t('next')}</button>
           </div>
         )}
 
         {/* Step 2 — Address */}
         {step === 'address' && (
           <div>
-            <h2 className="text-xl font-bold text-slate-800 mb-5">Adres sprzątania</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-5">{t('address_step')}</h2>
             {addresses.length === 0 ? (
               <div className="card p-6 text-center">
                 <p className="text-slate-500 mb-4">Nie masz jeszcze zapisanych adresów.</p>
@@ -251,7 +254,7 @@ function NewBookingPage() {
         {/* Step 3 — Date & Time */}
         {step === 'datetime' && (
           <div>
-            <h2 className="text-xl font-bold text-slate-800 mb-5">Data i godzina</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-5">{t('datetime_step')}</h2>
 
             <p className="text-sm font-semibold text-slate-700 mb-3">Wybierz dzień</p>
             <div className="card p-4 mb-5">
@@ -294,7 +297,7 @@ function NewBookingPage() {
               </div>
             </div>
 
-            <p className="text-sm font-semibold text-slate-700 mb-3">Godzina rozpoczęcia</p>
+            <p className="text-sm font-semibold text-slate-700 mb-3">{t('time_row')} rozpoczęcia</p>
             <div className="grid grid-cols-4 gap-2 mb-6">
               {TIME_SLOTS.map(t => (
                 <button key={t} onClick={() => setTime(t)}
@@ -304,23 +307,23 @@ function NewBookingPage() {
               ))}
             </div>
 
-            <p className="text-sm font-semibold text-slate-700 mb-3">Środki czystości</p>
+            <p className="text-sm font-semibold text-slate-700 mb-3">{t('supplies')}</p>
             <div className="grid grid-cols-2 gap-3 mb-6">
               <button onClick={() => setSuppliesOption('client')}
                 className={`card p-4 text-left transition-all ${suppliesOption === 'client' ? 'ring-2 ring-blue-500' : ''}`}>
                 <span className="text-2xl">🧴</span>
-                <p className="font-semibold text-slate-800 text-sm mt-2">Moje środki</p>
-                <p className="text-xs text-slate-500 mt-0.5">Bez dopłaty</p>
+                <p className="font-semibold text-slate-800 text-sm mt-2">{t('my_supplies')}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{t('no_extra_charge')}</p>
               </button>
               <button onClick={() => setSuppliesOption('cleaner')}
                 className={`card p-4 text-left transition-all ${suppliesOption === 'cleaner' ? 'ring-2 ring-blue-500' : ''}`}>
                 <span className="text-2xl">🛒</span>
-                <p className="font-semibold text-slate-800 text-sm mt-2">Sprzątaczka przynosi</p>
+                <p className="font-semibold text-slate-800 text-sm mt-2">{t('cleaner_brings')}</p>
                 <p className="text-xs text-blue-600 font-semibold mt-0.5">+{SUPPLIES_FEE} zł</p>
               </button>
             </div>
 
-            <p className="text-sm font-semibold text-slate-700 mb-3">Liczba godzin</p>
+            <p className="text-sm font-semibold text-slate-700 mb-3">{t('hours_label')}</p>
             <div className="card p-4 flex items-center justify-between mb-6">
               <button onClick={() => setHours(h => Math.max(1, h - 0.5))}
                 className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">−</button>
@@ -343,8 +346,8 @@ function NewBookingPage() {
         {/* Step 4 — Cleaner */}
         {step === 'cleaner' && (
           <div>
-            <h2 className="text-xl font-bold text-slate-800 mb-2">Wybierz sprzątaczkę</h2>
-            <p className="text-sm text-slate-500 mb-5">Możesz wybrać konkretną osobę lub zostawić wybór nam.</p>
+            <h2 className="text-xl font-bold text-slate-800 mb-2">{t('cleaner_step')}</h2>
+            <p className="text-sm text-slate-500 mb-5">{t('cleaner_step_sub')}</p>
 
             {cleanersLoading ? (
               <div className="flex justify-center py-12">
@@ -357,8 +360,8 @@ function NewBookingPage() {
                   className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${selectedCleanerId === '' ? 'ring-2 ring-blue-500' : ''}`}>
                   <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-2xl flex-shrink-0">🎲</div>
                   <div className="flex-1">
-                    <p className="font-semibold text-slate-800">Dowolna sprzątaczka</p>
-                    <p className="text-xs text-slate-500">Automatycznie przydzielimy najlepiej dopasowaną</p>
+                    <p className="font-semibold text-slate-800">{t('any_cleaner')}</p>
+                    <p className="text-xs text-slate-500">{t('any_cleaner_sub')}</p>
                   </div>
                   {selectedCleanerId === '' && <span className="text-blue-600">✓</span>}
                 </button>
@@ -390,23 +393,23 @@ function NewBookingPage() {
         {/* Step 5 — Summary */}
         {step === 'summary' && (
           <div>
-            <h2 className="text-xl font-bold text-slate-800 mb-5">Podsumowanie</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-5">{t('summary_step')}</h2>
 
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">{error}</div>
             )}
 
             <div className="card p-5 space-y-4 mb-6">
-              <Row label="Usługa" value={SERVICES.find(s => s.id === service)?.label ?? service} />
-              <Row label="Adres" value={(() => { const a = addresses.find(a => a.id === addressId); return a ? `${a.street}, ${a.city}` : '—'; })()} />
+              <Row label="{t('service_row')}" value={SERVICES.find(s => s.id === service)?.label ?? service} />
+              <Row label="{t('address_row')}" value={(() => { const a = addresses.find(a => a.id === addressId); return a ? `${a.street}, ${a.city}` : '—'; })()} />
               <Row label="Data" value={date ? new Date(date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) : '—'} />
               <Row label="Godzina" value={time} />
-              <Row label="Czas" value={`${hours} godz.`} />
-              <Row label="Środki" value={suppliesOption === 'cleaner' ? `Sprzątaczka przynosi (+${SUPPLIES_FEE} zł)` : 'Własne środki'} />
-              <Row label="Sprzątaczka" value={selectedCleaner ? selectedCleaner.full_name : 'Automatyczny wybór'} />
+              <Row label="{t('duration_row')}" value={`${hours} godz.`} />
+              <Row label="{t('supplies_row')}" value={suppliesOption === 'cleaner' ? `{t('cleaner_row')} przynosi (+${SUPPLIES_FEE} zł)` : 'Własne środki'} />
+              <Row label="Sprzątaczka" value={selectedCleaner ? selectedCleaner.full_name : '{t('auto_assign')}'} />
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-800">Razem</span>
+                  <span className="font-bold text-slate-800">{t('total')}</span>
                   <span className="text-xl font-bold text-blue-600">{price.toFixed(2)} zł</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1 text-right">
@@ -420,7 +423,7 @@ function NewBookingPage() {
             </div>
 
             <button onClick={handleSubmit} disabled={loading} className="btn-primary">
-              {loading ? 'Składanie zamówienia...' : 'Złóż zamówienie'}
+              {loading ? '{t('placing_order')}' : '{t('place_order')}'}
             </button>
           </div>
         )}

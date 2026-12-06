@@ -1,6 +1,8 @@
 // @ts-nocheck
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLang } from '../../lib/useLang';
+import { LangSwitcher } from '../../components/LangSwitcher';
 import { getSupabaseClient } from '../../lib/supabase-client';
 
 const SERVICE_LABELS: Record<string, string> = {
@@ -51,6 +53,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
   const [districts, setDistricts] = useState<string[]>(profile.districts ?? []);
   const [districtsSaving, setDistrictsSaving] = useState(false);
   const [districtsSaved, setDistrictsSaved] = useState(false);
+  const { lang, t } = useLang();
 
   const [showEventForm, setShowEventForm] = useState(false);
   const [eventForm, setEventForm] = useState({ title:'', date:'', time_start:'', time_end:'', type:'note', notes:'' });
@@ -128,7 +131,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
         <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-          <span className="font-bold text-blue-600 text-lg">blino</span>
+          <div className="flex items-center gap-3"><span className="font-bold text-blue-600 text-lg">blino</span><LangSwitcher /></div>
           <div className="flex items-center gap-2">
             <span className="text-sm text-slate-600">{profile.full_name?.split(' ')[0]}</span>
             <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
@@ -141,7 +144,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
       <div className="bg-gradient-to-br from-blue-600 to-blue-700 text-white px-4 py-6">
         <div className="max-w-lg mx-auto">
           <p className="text-blue-200 text-sm mb-1">Cześć, {profile.full_name?.split(' ')[0]}! 👋</p>
-          <h1 className="text-2xl font-bold mb-4">Panel sprzątaczki</h1>
+          <h1 className="text-2xl font-bold mb-4">{t('cleaner_panel')}</h1>
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-white/15 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold">{upcoming.length}</p>
@@ -161,7 +164,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
 
       <div className="bg-white border-b border-slate-100 sticky top-14 z-10">
         <div className="max-w-lg mx-auto px-4 flex gap-1 overflow-x-auto">
-          {[{id:'bookings',label:'🧹 Zlecenia'},{id:'calendar',label:'📅 Kalendarz'},{id:'reports',label:'📋 Zgłoszenia'},{id:'earnings',label:'💰 Zarobki'},{id:'settings',label:'⚙️ Ustawienia'}].map(t => (
+          {[{id:'bookings',label:'🧹 '+t('tab_bookings').replace('🧹 ','')},{id:'calendar',label:'📅 '+t('tab_calendar').replace('📅 ','')},{id:'reports',label:'📋 '+t('tab_reports').replace('📋 ','')},{id:'earnings',label:'💰 '+t('tab_earnings').replace('💰 ','')},{id:'settings',label:'⚙️ '+t('tab_settings').replace('⚙️ ','')}].map(t => (
             <button key={t.id} onClick={() => setTab(t.id as any)}
               className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab===t.id?'border-blue-600 text-blue-600':'border-transparent text-slate-500 hover:text-slate-700'}`}>
               {t.label}
