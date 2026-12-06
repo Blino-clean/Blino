@@ -1,6 +1,8 @@
 // @ts-nocheck
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLang } from '../../lib/useLang';
+import { LangSwitcher } from '../../components/LangSwitcher';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSupabaseClient } from '../../lib/supabase-client';
@@ -18,7 +20,7 @@ function ReviewModal({ booking, onClose, onDone }: {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!score) { setError('Wybierz ocenę.'); return; }
+    if (!score) { setError('{t('choose_rating')}'); return; }
     setSaving(true);
     const { data: userData } = await supabase.auth.getUser();
     const { error: err } = await supabase.from('reviews').insert({
@@ -29,7 +31,7 @@ function ReviewModal({ booking, onClose, onDone }: {
       comment: comment.trim() || null,
     });
     setSaving(false);
-    if (err) { setError('Błąd podczas zapisywania.'); return; }
+    if (err) { setError('{t('save_error')}'); return; }
     onDone();
   }
 
@@ -38,9 +40,9 @@ function ReviewModal({ booking, onClose, onDone }: {
       <div className="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl p-6">
         <div className="flex justify-between items-start mb-5">
           <div>
-            <h3 className="font-bold text-slate-800">Oceń sprzątanie</h3>
+            <h3 className="font-bold text-slate-800">{t('rate_cleaning')}</h3>
             {booking.cleaner && (
-              <p className="text-sm text-slate-500 mt-0.5">Sprzątaczka: {booking.cleaner.full_name}</p>
+              <p className="text-sm text-slate-500 mt-0.5">{t('cleaner_label')} {booking.cleaner.full_name}</p>
             )}
           </div>
           <button onClick={onClose} className="text-slate-400 text-2xl leading-none">×</button>
@@ -52,7 +54,7 @@ function ReviewModal({ booking, onClose, onDone }: {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <p className="text-sm font-semibold text-slate-700 mb-2">Ocena ogólna *</p>
+            <p className="text-sm font-semibold text-slate-700 mb-2">{t('rating_label')}</p>
             <div className="flex gap-2">
               {[1,2,3,4,5].map(n => (
                 <button
@@ -73,7 +75,7 @@ function ReviewModal({ booking, onClose, onDone }: {
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Komentarz <span className="font-normal text-slate-400">(opcjonalnie)</span>
+              {t('comment_label')} <span className="font-normal text-slate-400">{t('optional')}</span>
             </label>
             <textarea
               value={comment}
@@ -85,7 +87,7 @@ function ReviewModal({ booking, onClose, onDone }: {
           </div>
 
           <button type="submit" disabled={saving || !score} className="btn-primary disabled:opacity-50">
-            {saving ? 'Zapisywanie...' : 'Wyślij opinię'}
+            {saving ? '{t('saving')}' : '{t('submit_review')}'}
           </button>
         </form>
       </div>
@@ -161,6 +163,7 @@ export default function DashboardClient({
   const [reviewBooking, setReviewBooking] = useState<Booking | null>(null);
   const [reviewed, setReviewed] = useState<Set<string>>(new Set());
   const [cancelledIds, setCancelledIds] = useState<Set<string>>(new Set());
+  const { lang, t } = useLang();
 
   const upcoming = bookings.filter(b =>
     ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status) && !cancelledIds.has(b.id)
@@ -182,7 +185,7 @@ export default function DashboardClient({
       {/* Header */}
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-          <span className="text-2xl font-black text-blue-600 tracking-tight">blino</span>
+          <div className="flex items-center gap-3"><span className="text-2xl font-black text-blue-600 tracking-tight">blino</span><LangSwitcher /></div>
           <div className="relative">
             <button
               onClick={() => setMenuOpen(o => !o)}
@@ -196,13 +199,13 @@ export default function DashboardClient({
                   {profile?.full_name}
                 </div>
                 <Link href="/addresses" className="block px-4 py-2 text-slate-600 hover:bg-slate-50">
-                  Moje adresy
+                  {t('my_addresses')}
                 </Link>
                 <button
                   onClick={handleLogout}
                   className="block w-full text-left px-4 py-2 text-red-600 hover:bg-red-50"
                 >
-                  Wyloguj
+                  {t('logout')}
                 </button>
               </div>
             )}
@@ -214,14 +217,14 @@ export default function DashboardClient({
 
         {/* Hero CTA */}
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 text-white">
-          <p className="text-blue-100 text-sm mb-1">Cześć, {firstName}! 👋</p>
-          <h1 className="text-2xl font-bold mb-4">Zamów sprzątanie</h1>
+          <p className="text-blue-100 text-sm mb-1">{t('hello')}, {firstName}! 👋</p>
+          <h1 className="text-2xl font-bold mb-4">{t('order_cleaning')}</h1>
           <div className="flex flex-wrap gap-2">
             <Link
               href="/booking/new"
               className="inline-flex items-center gap-2 bg-white text-blue-700 font-bold px-5 py-2.5 rounded-xl hover:bg-blue-50 transition-colors text-sm"
             >
-              + Nowe zamówienie
+              {t('new_order')}
             </Link>
             <Link
               href="/packages"
@@ -289,7 +292,7 @@ export default function DashboardClient({
                   : 'text-slate-500'
               }`}
             >
-              Nadchodzące {upcoming.length > 0 && `(${upcoming.length})`}
+              {t('upcoming')} {upcoming.length > 0 && `(${upcoming.length})`}
             </button>
             <button
               onClick={() => setTab('history')}
@@ -299,7 +302,7 @@ export default function DashboardClient({
                   : 'text-slate-500'
               }`}
             >
-              Historia
+              {t('history')}
             </button>
           </div>
 
@@ -310,7 +313,7 @@ export default function DashboardClient({
                 <div className="text-4xl mb-3">🧹</div>
                 <p className="text-slate-500 text-sm mb-4">Nie masz żadnych nadchodzących zamówień.</p>
                 <Link href="/booking/new" className="btn-primary inline-block w-auto px-6 text-sm">
-                  Zamów sprzątanie
+                  {t('book_now')}
                 </Link>
               </div>
             ) : (
@@ -323,7 +326,7 @@ export default function DashboardClient({
           {tab === 'history' && (
             history.length === 0 ? (
               <div className="card p-8 text-center">
-                <p className="text-slate-400 text-sm">Brak historii zamówień.</p>
+                <p className="text-slate-400 text-sm">{t('no_history')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -358,8 +361,8 @@ export default function DashboardClient({
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-xl">🧹</div>
               <div>
-                <p className="font-semibold text-slate-800 text-sm">Nasz zespół</p>
-                <p className="text-xs text-slate-500">Poznaj sprzątaczki i ich oceny</p>
+                <p className="font-semibold text-slate-800 text-sm">{t('our_team')}</p>
+                <p className="text-xs text-slate-500">{t('meet_cleaners')}</p>
               </div>
             </div>
             <Link href="/cleaners" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
@@ -380,7 +383,7 @@ export default function DashboardClient({
               </div>
             </div>
             <Link href="/addresses" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
-              Zarządzaj →
+              {t('manage')}
             </Link>
           </div>
         </div>
@@ -551,7 +554,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
       {showConfirm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-white w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl p-6">
-            <h3 className="font-bold text-slate-800 mb-2">Anulować zamówienie?</h3>
+            <h3 className="font-bold text-slate-800 mb-2">{t('cancel_booking_q')}</h3>
             {b.status === 'paid' ? (
               <p className="text-sm text-slate-500 mb-5">
                 To zamówienie zostało opłacone. Skontaktujemy się z Tobą w sprawie zwrotu środków.
@@ -566,14 +569,14 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
                 onClick={() => setShowConfirm(false)}
                 className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium"
               >
-                Zostaw
+                {t('keep')}
               </button>
               <button
                 onClick={handleCancel}
                 disabled={cancelling}
                 className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
               >
-                {cancelling ? 'Anuluję...' : 'Tak, anuluj'}
+                {cancelling ? '{t('cancelling')}' : '{t('yes_cancel')}'}
               </button>
             </div>
           </div>
