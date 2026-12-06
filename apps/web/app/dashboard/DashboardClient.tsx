@@ -404,6 +404,7 @@ function buildCalendarTimes(date: string, time: string, durationHours: number) {
 }
 
 function AddToCalendar({ booking: b }: { booking: Booking }) {
+  const { t } = useLang();
   const [open, setOpen] = useState(false);
   const hours = b.duration_hours ?? 1;
   const { start, end } = buildCalendarTimes(b.scheduled_date, b.scheduled_time, hours);
@@ -481,6 +482,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
   onCancel?: () => void;
 }) {
   const supabase = getSupabaseClient();
+  const { t } = useLang();
   const [cancelling, setCancelling] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
