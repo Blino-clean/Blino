@@ -125,26 +125,36 @@ type Profile = {
   email?: string;
 };
 
-const SERVICE_LABELS: Record<string, string> = {
-  standard: '🧹 Standardowe',
-  deep: '✨ Gruntowne',
-  airbnb: '🏠 Airbnb',
-  move_in_out: '📦 Przeprowadzka',
-};
+function getServiceLabel(type: string, t: (k: string) => string): string {
+  const labels: Record<string, string> = {
+    standard: '🧹 ' + t('service_standard'),
+    deep: '✨ ' + t('service_deep'),
+    airbnb: '🏠 ' + t('service_airbnb'),
+    move_in_out: '📦 ' + t('service_move_in_out'),
+  };
+  return labels[type] ?? type;
+}
 
-const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  pending_payment: { label: 'Oczekuje płatności', color: 'bg-amber-100 text-amber-800' },
-  paid:            { label: 'Opłacone', color: 'bg-blue-100 text-blue-800' },
-  assigned:        { label: 'Przypisane', color: 'bg-blue-100 text-blue-800' },
-  confirmed:       { label: 'Potwierdzone', color: 'bg-green-100 text-green-800' },
-  in_progress:     { label: 'W trakcie', color: 'bg-purple-100 text-purple-800' },
-  completed:       { label: 'Ukończone', color: 'bg-slate-100 text-slate-700' },
-  cancelled:       { label: 'Anulowane', color: 'bg-red-100 text-red-700' },
-  refunded:        { label: 'Zwrócone', color: 'bg-slate-100 text-slate-500' },
-};
+function getStatusConfig(status: string, t: (k: string) => string): { label: string; color: string } {
+  const cfg: Record<string, { label: string; color: string }> = {
+    pending_payment: { label: t('status_pending_payment'), color: 'bg-amber-100 text-amber-800' },
+    paid:            { label: t('status_paid'),            color: 'bg-blue-100 text-blue-800' },
+    assigned:        { label: t('status_assigned'),        color: 'bg-blue-100 text-blue-800' },
+    confirmed:       { label: t('status_confirmed'),       color: 'bg-green-100 text-green-800' },
+    in_progress:     { label: t('status_in_progress'),     color: 'bg-purple-100 text-purple-800' },
+    completed:       { label: t('status_completed'),       color: 'bg-slate-100 text-slate-700' },
+    cancelled:       { label: t('status_cancelled'),       color: 'bg-red-100 text-red-700' },
+    refunded:        { label: t('status_refunded'),        color: 'bg-slate-100 text-slate-500' },
+  };
+  return cfg[status] ?? { label: status, color: 'bg-slate-100 text-slate-600' };
+}
 
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('pl-PL', {
+function formatDate(dateStr: string, lang: string = 'pl') {
+  const localeMap: Record<string, string> = {
+    pl: 'pl-PL', en: 'en-GB', uk: 'uk-UA', ru: 'ru-RU',
+    de: 'de-DE', es: 'es-ES', fr: 'fr-FR',
+  };
+  return new Date(dateStr).toLocaleDateString(localeMap[lang] ?? 'pl-PL', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 }
@@ -231,7 +241,7 @@ export default function DashboardClient({
               href="/packages"
               className="inline-flex items-center gap-2 bg-blue-500/50 text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-blue-500/70 transition-colors text-sm border border-blue-400/50"
             >
-              🎁 Pakiety
+              🎁 {t('packages_btn')}
             </Link>
           </div>
         </div>
@@ -244,12 +254,12 @@ export default function DashboardClient({
                 <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-xl">🌿</div>
                 <div>
                   <p className="text-sm font-semibold text-green-800">{t('packages')}</p>
-                  <p className="text-xs text-green-600">{t('meet_cleaners')}</p>
+                  <p className="text-xs text-green-600">{t('prepaid_cleanings')}</p>
                 </div>
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold text-green-700">{packageCleaningsLeft}</p>
-                <p className="text-xs text-green-600">{t('completed_count')}</p>
+                <p className="text-xs text-green-600">{t('cleanings_left')}</p>
               </div>
             </div>
           </Link>
@@ -363,7 +373,7 @@ export default function DashboardClient({
               <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-xl">🧹</div>
               <div>
                 <p className="font-semibold text-slate-800 text-sm">{t('our_team')}</p>
-                <p className="text-xs text-slate-500">{t('meet_cleaners')}</p>
+                <p className="text-xs text-slate-500">{t('prepaid_cleanings')}</p>
               </div>
             </div>
             <Link href="/cleaners" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
@@ -408,7 +418,7 @@ function AddToCalendar({ booking: b }: { booking: Booking }) {
   const [open, setOpen] = useState(false);
   const hours = b.duration_hours ?? 1;
   const { start, end } = buildCalendarTimes(b.scheduled_date, b.scheduled_time, hours);
-  const title = encodeURIComponent(`Sprzątanie blino — ${SERVICE_LABELS[b.service_type] ?? b.service_type}`);
+  const title = encodeURIComponent(`Sprzątanie blino — ${getServiceLabel(b.service_type, t)}`);
   const addr = b.address_snapshot ? `${b.address_snapshot.street}, ${b.address_snapshot.city}` : '';
   const details = encodeURIComponent(`Rezerwacja blino\nAdres: ${addr}\nCena: ${b.total_price?.toFixed(2)} zł`);
   const location = encodeURIComponent(addr);
@@ -482,7 +492,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
   onCancel?: () => void;
 }) {
   const supabase = getSupabaseClient();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [cancelling, setCancelling] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -494,7 +504,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
     onCancel?.();
   }
 
-  const status = STATUS_CONFIG[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+  const status = getStatusConfig(b.status, t);
   const isUpcoming = ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status);
   const canCancel = ['pending_payment', 'paid'].includes(b.status);
 
@@ -503,10 +513,10 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
       <div className="flex items-start justify-between mb-3">
         <div>
           <p className="font-semibold text-slate-800 text-sm">
-            {SERVICE_LABELS[b.service_type] ?? b.service_type}
+            {getServiceLabel(b.service_type, t)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
-            {formatDate(b.scheduled_date)} · {b.scheduled_time} · {b.duration_hours}h
+            {formatDate(b.scheduled_date, lang)} · {b.scheduled_time} · {b.duration_hours}h
           </p>
         </div>
         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.color}`}>
