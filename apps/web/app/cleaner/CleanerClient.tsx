@@ -45,7 +45,7 @@ const WARSAW_DISTRICTS = [
 
 export default function CleanerClient({ profile, bookings, calendarEvents: initEvents, reports: initReports }) {
   const supabase = getSupabaseClient();
-  const [tab, setTab] = useState<'bookings'|'calendar'|'reports'|'earnings'>('bookings');
+  const [tab, setTab] = useState<'bookings'|'calendar'|'reports'|'earnings'|'settings'>('bookings');
   const [bookingTab, setBookingTab] = useState<'upcoming'|'history'>('upcoming');
   const [events, setEvents] = useState(initEvents);
   const [reports, setReports] = useState(initReports);
