@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
-import LangSwitcher from '../../components/LangSwitcher';
+import { LangSwitcher } from '../../components/LangSwitcher';
 
 export default function LoginPage() {
   const router = useRouter();
