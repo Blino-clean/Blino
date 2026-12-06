@@ -1,0 +1,334 @@
+// @ts-nocheck
+'use client';
+import { useState } from 'react';
+import { getSupabaseClient } from '../../lib/supabase-client';
+
+const SERVICE_LABELS: Record<string, string> = {
+  standard: 'Standardowe', deep: 'Gruntowne', moving: 'Po przeprowadzce',
+  office: 'Biurowe', window: 'Mycie okien',
+};
+const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+  pending_payment: { label: 'Oczekuje płatności', color: 'bg-amber-100 text-amber-800' },
+  paid:            { label: 'Opłacone', color: 'bg-blue-100 text-blue-800' },
+  assigned:        { label: 'Przypisane', color: 'bg-indigo-100 text-indigo-800' },
+  confirmed:       { label: 'Potwierdzone', color: 'bg-green-100 text-green-800' },
+  in_progress:     { label: 'W toku', color: 'bg-purple-100 text-purple-800' },
+  completed:       { label: 'Ukończone', color: 'bg-slate-100 text-slate-600' },
+  cancelled:       { label: 'Anulowane', color: 'bg-red-100 text-red-700' },
+};
+const REPORT_TYPES = [
+  { id: 'issue', label: '⚠️ Problem z klientem' },
+  { id: 'damage', label: '💥 Uszkodzenie' },
+  { id: 'absence', label: '🤒 Nieobecność' },
+  { id: 'other', label: '📝 Inne' },
+];
+const EVENT_TYPES = [
+  { id: 'unavailable', label: '🔴 Niedostępna' },
+  { id: 'personal', label: '📅 Osobiste' },
+  { id: 'note', label: '📝 Notatka' },
+];
+
+function formatDate(d: string) {
+  return new Date(d).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function formatShort(d: string) {
+  return new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+}
+
+export default function CleanerClient({ profile, bookings, calendarEvents: initEvents, reports: initReports }) {
+  const supabase = getSupabaseClient();
+  const [tab, setTab] = useState<'bookings'|'calendar'|'reports'|'earnings'>('bookings');
+  const [bookingTab, setBookingTab] = useState<'upcoming'|'history'>('upcoming');
+  const [events, setEvents] = useState(initEvents);
+  const [reports, setReports] = useState(initReports);
+  const [actionLoading, setActionLoading] = useState<string|null>(null);
+
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [eventForm, setEventForm] = useState({ title:'', date:'', time_start:'', time_end:'', type:'note', notes:'' });
+  const [eventSaving, setEventSaving] = useState(false);
+
+  const [showReportForm, setShowReportForm] = useState(false);
+  const [reportForm, setReportForm] = useState({ type:'other', description:'', booking_id:'' });
+  const [reportSaving, setReportSaving] = useState(false);
+
+  const upcoming = bookings.filter(b => ['pending_payment','paid','assigned','confirmed','in_progress'].includes(b.status));
+  const history = bookings.filter(b => ['completed','cancelled'].includes(b.status));
+
+  const now = new Date();
+  const thisMonth = bookings.filter(b => {
+    const d = new Date(b.scheduled_date);
+    return b.status === 'completed' && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+  const monthEarnings = thisMonth.reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.65), 0);
+  const totalEarnings = history.filter(b => b.status === 'completed').reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.65), 0);
+
+  async function updateStatus(id: string, status: string) {
+    setActionLoading(id);
+    await supabase.from('bookings').update({ status }).eq('id', id);
+    setActionLoading(null);
+    window.location.reload();
+  }
+
+  async function saveEvent() {
+    if (!eventForm.title || !eventForm.date) return;
+    setEventSaving(true);
+    const { data } = await supabase.from('cleaner_calendar_events').insert({
+      cleaner_id: profile.id, title: eventForm.title, date: eventForm.date,
+      time_start: eventForm.time_start || null, time_end: eventForm.time_end || null,
+      type: eventForm.type, notes: eventForm.notes || null,
+    }).select().single();
+    setEventSaving(false);
+    if (data) {
+      setEvents((e: any[]) => [...e, data].sort((a,b) => a.date.localeCompare(b.date)));
+      setEventForm({ title:'', date:'', time_start:'', time_end:'', type:'note', notes:'' });
+      setShowEventForm(false);
+    }
+  }
+
+  async function deleteEvent(id: string) {
+    await supabase.from('cleaner_calendar_events').delete().eq('id', id);
+    setEvents((e: any[]) => e.filter(x => x.id !== id));
+  }
+
+  async function saveReport() {
+    if (!reportForm.description) return;
+    setReportSaving(true);
+    const { data } = await supabase.from('cleaner_reports').insert({
+      cleaner_id: profile.id, booking_id: reportForm.booking_id || null,
+      type: reportForm.type, description: reportForm.description,
+    }).select().single();
+    setReportSaving(false);
+    if (data) {
+      setReports((r: any[]) => [data, ...r]);
+      setReportForm({ type:'other', description:'', booking_id:'' });
+      setShowReportForm(false);
+    }
+  }
+
+  const inp = "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white";
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
+        <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+          <span className="font-bold text-blue-600 text-lg">blino</span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-slate-600">{profile.full_name?.split(' ')[0]}</span>
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
+              {profile.full_name?.[0] ?? '?'}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="bg-gradient-to-br from-blue-600 to-blue-700 text-white px-4 py-6">
+        <div className="max-w-lg mx-auto">
+          <p className="text-blue-200 text-sm mb-1">Cześć, {profile.full_name?.split(' ')[0]}! 👋</p>
+          <h1 className="text-2xl font-bold mb-4">Panel sprzątaczki</h1>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="bg-white/15 rounded-xl p-3 text-center">
+              <p className="text-2xl font-bold">{upcoming.length}</p>
+              <p className="text-xs text-blue-200">nadchodzące</p>
+            </div>
+            <div className="bg-white/15 rounded-xl p-3 text-center">
+              <p className="text-2xl font-bold">{monthEarnings.toFixed(0)} zł</p>
+              <p className="text-xs text-blue-200">ten miesiąc</p>
+            </div>
+            <div className="bg-white/15 rounded-xl p-3 text-center">
+              <p className="text-2xl font-bold">{history.filter(b=>b.status==='completed').length}</p>
+              <p className="text-xs text-blue-200">ukończone</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white border-b border-slate-100 sticky top-14 z-10">
+        <div className="max-w-lg mx-auto px-4 flex gap-1 overflow-x-auto">
+          {[{id:'bookings',label:'🧹 Zlecenia'},{id:'calendar',label:'📅 Kalendarz'},{id:'reports',label:'📋 Zgłoszenia'},{id:'earnings',label:'💰 Zarobki'}].map(t => (
+            <button key={t.id} onClick={() => setTab(t.id as any)}
+              className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab===t.id?'border-blue-600 text-blue-600':'border-transparent text-slate-500 hover:text-slate-700'}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="max-w-lg mx-auto px-4 py-5 space-y-4">
+
+        {tab === 'bookings' && (<>
+          <div className="flex gap-2">
+            {[{id:'upcoming',label:`Nadchodzące${upcoming.length>0?` (${upcoming.length})`:''}`},{id:'history',label:'Historia'}].map(t=>(
+              <button key={t.id} onClick={()=>setBookingTab(t.id as any)}
+                className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-all ${bookingTab===t.id?'bg-blue-600 border-blue-600 text-white':'bg-white border-slate-200 text-slate-600'}`}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {bookingTab==='upcoming' && (upcoming.length===0
+            ? <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">🧹</p><p className="font-medium">Brak nadchodzących zleceń</p></div>
+            : upcoming.map(b=><BookingCard key={b.id} booking={b} onAction={updateStatus} loading={actionLoading===b.id}/>)
+          )}
+          {bookingTab==='history' && (history.length===0
+            ? <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">📂</p><p className="font-medium">Brak historii</p></div>
+            : history.map(b=><BookingCard key={b.id} booking={b} onAction={updateStatus} loading={actionLoading===b.id}/>)
+          )}
+        </>)}
+
+        {tab === 'calendar' && (<>
+          <button onClick={()=>setShowEventForm(true)} className="w-full bg-blue-600 text-white rounded-xl py-3 text-sm font-semibold hover:bg-blue-700">
+            + Dodaj wydarzenie
+          </button>
+          {showEventForm && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h3 className="font-semibold text-slate-800">Nowe wydarzenie</h3>
+              <input value={eventForm.title} onChange={e=>setEventForm(f=>({...f,title:e.target.value}))} placeholder="Tytuł *" className={inp}/>
+              <input type="date" value={eventForm.date} onChange={e=>setEventForm(f=>({...f,date:e.target.value}))} className={inp}/>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="time" value={eventForm.time_start} onChange={e=>setEventForm(f=>({...f,time_start:e.target.value}))} className={inp}/>
+                <input type="time" value={eventForm.time_end} onChange={e=>setEventForm(f=>({...f,time_end:e.target.value}))} className={inp}/>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {EVENT_TYPES.map(t=>(
+                  <button key={t.id} type="button" onClick={()=>setEventForm(f=>({...f,type:t.id}))}
+                    className={`py-2 px-2 rounded-xl text-xs font-medium border transition-all text-center ${eventForm.type===t.id?'bg-blue-600 border-blue-600 text-white':'bg-white border-slate-200 text-slate-700'}`}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <textarea value={eventForm.notes} onChange={e=>setEventForm(f=>({...f,notes:e.target.value}))} placeholder="Notatka (opcjonalnie)" rows={2} className={inp+' resize-none'}/>
+              <div className="flex gap-2">
+                <button onClick={()=>setShowEventForm(false)} className="flex-1 py-2 rounded-xl text-sm border border-slate-200 text-slate-600">Anuluj</button>
+                <button onClick={saveEvent} disabled={eventSaving} className="flex-1 py-2 rounded-xl text-sm bg-blue-600 text-white font-semibold disabled:opacity-50">
+                  {eventSaving?'Zapisuję...':'Zapisz'}
+                </button>
+              </div>
+            </div>
+          )}
+          {events.length===0 && !showEventForm && (
+            <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">📅</p><p className="font-medium">Brak wydarzeń</p><p className="text-sm mt-1">Dodaj urlop, notatki lub niedostępność</p></div>
+          )}
+          {events.map((ev: any)=>(
+            <div key={ev.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
+              <div className="text-2xl">{EVENT_TYPES.find(t=>t.id===ev.type)?.label.split(' ')[0]??'📝'}</div>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-slate-800">{ev.title}</p>
+                <p className="text-sm text-slate-500">{formatShort(ev.date)}{ev.time_start?` · ${ev.time_start.substring(0,5)}`:''}{ev.time_end?`–${ev.time_end.substring(0,5)}`:''}</p>
+                {ev.notes&&<p className="text-sm text-slate-400 mt-1">{ev.notes}</p>}
+              </div>
+              <button onClick={()=>deleteEvent(ev.id)} className="text-slate-300 hover:text-red-400 text-lg">✕</button>
+            </div>
+          ))}
+        </>)}
+
+        {tab === 'reports' && (<>
+          <button onClick={()=>setShowReportForm(true)} className="w-full bg-blue-600 text-white rounded-xl py-3 text-sm font-semibold hover:bg-blue-700">
+            + Nowe zgłoszenie
+          </button>
+          {showReportForm && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h3 className="font-semibold text-slate-800">Nowe zgłoszenie</h3>
+              <div className="space-y-2">
+                {REPORT_TYPES.map(t=>(
+                  <button key={t.id} type="button" onClick={()=>setReportForm(f=>({...f,type:t.id}))}
+                    className={`w-full py-2.5 px-4 rounded-xl text-sm font-medium border text-left transition-all ${reportForm.type===t.id?'bg-blue-600 border-blue-600 text-white':'bg-white border-slate-200 text-slate-700'}`}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <select value={reportForm.booking_id} onChange={e=>setReportForm(f=>({...f,booking_id:e.target.value}))} className={inp}>
+                <option value="">Powiąż ze zleceniem (opcjonalnie)</option>
+                {bookings.map((b:any)=>(
+                  <option key={b.id} value={b.id}>{formatShort(b.scheduled_date)} · {SERVICE_LABELS[b.service_type]??b.service_type}</option>
+                ))}
+              </select>
+              <textarea value={reportForm.description} onChange={e=>setReportForm(f=>({...f,description:e.target.value}))} placeholder="Opisz sytuację *" rows={4} className={inp+' resize-none'}/>
+              <div className="flex gap-2">
+                <button onClick={()=>setShowReportForm(false)} className="flex-1 py-2 rounded-xl text-sm border border-slate-200 text-slate-600">Anuluj</button>
+                <button onClick={saveReport} disabled={reportSaving} className="flex-1 py-2 rounded-xl text-sm bg-blue-600 text-white font-semibold disabled:opacity-50">
+                  {reportSaving?'Wysyłam...':'Wyślij'}
+                </button>
+              </div>
+            </div>
+          )}
+          {reports.length===0 && !showReportForm && (
+            <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">✅</p><p className="font-medium">Brak zgłoszeń</p></div>
+          )}
+          {reports.map((r:any)=>(
+            <div key={r.id} className="bg-white rounded-2xl border border-slate-200 p-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-semibold text-slate-800">{REPORT_TYPES.find(t=>t.id===r.type)?.label??r.type}</span>
+                <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${r.status==='resolved'?'bg-green-100 text-green-700':r.status==='reviewed'?'bg-blue-100 text-blue-700':'bg-amber-100 text-amber-700'}`}>
+                  {r.status==='resolved'?'Rozwiązane':r.status==='reviewed'?'W trakcie':'Nowe'}
+                </span>
+              </div>
+              <p className="text-sm text-slate-600">{r.description}</p>
+              <p className="text-xs text-slate-400 mt-2">{new Date(r.created_at).toLocaleDateString('pl-PL')}</p>
+            </div>
+          ))}
+        </>)}
+
+        {tab === 'earnings' && (<>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+              <p className="text-xs text-slate-500 mb-1">Ten miesiąc</p>
+              <p className="text-2xl font-bold text-green-600">{monthEarnings.toFixed(2)} zł</p>
+              <p className="text-xs text-slate-400 mt-1">{thisMonth.length} zleceń</p>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+              <p className="text-xs text-slate-500 mb-1">Łącznie</p>
+              <p className="text-2xl font-bold text-slate-800">{totalEarnings.toFixed(2)} zł</p>
+              <p className="text-xs text-slate-400 mt-1">{history.filter((b:any)=>b.status==='completed').length} zleceń</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100">
+              <h3 className="font-semibold text-slate-800">Historia wypłat</h3>
+            </div>
+            {history.filter((b:any)=>b.status==='completed').length===0
+              ? <p className="text-center text-slate-400 text-sm py-8">Brak ukończonych zleceń</p>
+              : history.filter((b:any)=>b.status==='completed').map((b:any)=>(
+                <div key={b.id} className="px-4 py-3 border-b border-slate-50 last:border-0 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-slate-800">{formatShort(b.scheduled_date)} · {SERVICE_LABELS[b.service_type]??b.service_type}</p>
+                    <p className="text-xs text-slate-400">{b.address_snapshot?.city}</p>
+                  </div>
+                  <p className="font-semibold text-green-600">+{(b.cleaner_price??b.total_price*0.65).toFixed(2)} zł</p>
+                </div>
+              ))
+            }
+          </div>
+        </>)}
+      </div>
+    </div>
+  );
+}
+
+function BookingCard({ booking: b, onAction, loading }: any) {
+  const status = STATUS_CONFIG[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+  const addr = b.address_snapshot;
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold text-slate-800">{SERVICE_LABELS[b.service_type]??b.service_type}</p>
+          <p className="text-sm text-slate-500">{formatDate(b.scheduled_date)} · {b.scheduled_time?.substring(0,5)} · {b.duration_hours}h</p>
+        </div>
+        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.color}`}>{status.label}</span>
+      </div>
+      {addr && <div className="flex items-start gap-2 text-sm text-slate-600"><span>📍</span><span>{addr.street}{addr.floor?`, p. ${addr.floor}`:''}, {addr.city}</span></div>}
+      {b.client && (
+        <div className="flex items-center gap-2 text-sm text-slate-600">
+          <span>👤</span><span>{b.client.full_name}</span>
+          {b.client.phone && <a href={`tel:${b.client.phone}`} className="text-blue-600 ml-1">{b.client.phone}</a>}
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-green-600">+{(b.cleaner_price??b.total_price*0.65).toFixed(2)} zł</p>
+        {b.supplies_by_cleaner && <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">Własne środki</span>}
+      </div>
+      {b.status==='paid' && <button onClick={()=>onAction(b.id,'confirmed')} disabled={loading} className="w-full py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50">{loading?'...':'✓ Potwierdź zlecenie'}</button>}
+      {b.status==='confirmed' && <button onClick={()=>onAction(b.id,'in_progress')} disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">{loading?'...':'▶ Zacznij sprzątanie'}</button>}
+      {b.status==='in_progress' && <button onClick={()=>onAction(b.id,'completed')} disabled={loading} className="w-full py-2 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-900 disabled:opacity-50">{loading?'...':'✓ Oznacz jako ukończone'}</button>}
+    </div>
+  );
+}
