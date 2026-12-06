@@ -1,15 +1,23 @@
 'use client';
-export const dynamic = 'force-dynamic';
+
 import { useState } from 'react';
-import Link from 'next/link';
-import { getSupabaseClient } from '../../lib/supabase-client';
+import { createBrowserClient } from '@supabase/ssr';
+import { useLang } from '../../lib/useLang';
+import { LangSwitcher } from '../../components/LangSwitcher';
+
 export default function ForgotPasswordPage() {
-  const supabase = getSupabaseClient();
+  const { t } = useLang();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
-  async function handleReset(e: React.FormEvent) {
+  const [sent, setSent] = useState(false);
+
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
@@ -18,84 +26,76 @@ export default function ForgotPasswordPage() {
     });
     setLoading(false);
     if (error) {
-      setError('Nie udało się wysłać e-maila. Sprawdź adres i spróbuj ponownie.');
-      return;
+      setError(t('forgot_error'));
+    } else {
+      setSent(true);
     }
-    setSent(true);
-  }
-  if (sent) return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md text-center">
-        <div className="text-6xl mb-4">✉️</div>
-        <h2 className="text-2xl font-bold text-slate-800 mb-2">Sprawdź e-mail</h2>
-        <p className="text-slate-500 mb-6">
-          Jeśli konto z adresem <strong>{email}</strong> istnieje,
-          wysłaliśmy link do zresetowania hasła.
-        </p>
-        <Link href="/login" className="btn-primary inline-block w-auto px-8">
-          Wróć do logowania
-        </Link>
-      </div>
-    </div>
-  );
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <h1 className="text-5xl font-black text-blue-600 tracking-tight">blino</h1>
-          <p className="text-slate-500 mt-2 text-sm">Czysto, szybko, pewnie.</p>
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
+      <div className="w-full max-w-sm">
+        <div className="flex justify-end mb-4">
+          <LangSwitcher />
         </div>
-        <div className="card p-8">
-          <div className="mb-6">
-            <h2 className="text-xl font-bold text-slate-800 mb-1">Resetuj hasło</h2>
-            <p className="text-sm text-slate-500">
-              Podaj swój e-mail — wyślemy Ci link do ustawienia nowego hasła.
-            </p>
-          </div>
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">
-              {error}
+
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+          {sent ? (
+            <div className="text-center">
+              <div className="text-4xl mb-4">📬</div>
+              <h1 className="text-xl font-bold text-gray-900 mb-2">{t('forgot_sent_title')}</h1>
+              <p className="text-sm text-gray-500">
+                {t('forgot_sent_sub1')}{' '}
+                <span className="font-medium text-gray-700">{email}</span>{' '}
+                {t('forgot_sent_sub2')}
+              </p>
+              <a
+                href="/login"
+                className="mt-6 block text-sm text-blue-600 hover:underline"
+              >
+                {t('forgot_back')}
+              </a>
             </div>
+          ) : (
+            <>
+              <h1 className="text-xl font-bold text-gray-900 mb-1">{t('forgot_title')}</h1>
+              <p className="text-sm text-gray-500 mb-6">{t('forgot_subtitle')}</p>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="E-mail"
+                  required
+                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+
+                {error && (
+                  <p className="text-sm text-red-600">{error}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-gray-900 text-white py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition disabled:opacity-50"
+                >
+                  {loading ? t('forgot_sending') : t('forgot_send')}
+                </button>
+              </form>
+
+              <a
+                href="/login"
+                className="mt-4 block text-center text-sm text-gray-500 hover:text-gray-700"
+              >
+                {t('forgot_back')}
+              </a>
+            </>
           )}
-          <form onSubmit={handleReset} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                E-mail
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="jan@kowalski.pl"
-                required
-                autoComplete="email"
-                className="input-field"
-              />
-            </div>
-            <button type="submit" disabled={loading} className="btn-primary mt-2">
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <Spinner /> Wysyłanie...
-                </span>
-              ) : 'Wyślij link resetujący'}
-            </button>
-          </form>
         </div>
-        <p className="text-center text-sm text-slate-500 mt-6">
-          <Link href="/login" className="text-blue-600 hover:text-blue-700 font-semibold">
-            ← Wróć do logowania
-          </Link>
-        </p>
+
+        <p className="text-center text-xs text-gray-400 mt-6">{t('forgot_slogan')}</p>
       </div>
     </div>
-  );
-}
-function Spinner() {
-  return (
-    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-    </svg>
   );
 }

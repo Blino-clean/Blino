@@ -1,78 +1,107 @@
 'use client';
-export const dynamic = 'force-dynamic';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSupabaseClient } from '../../lib/supabase-client';
+import { createBrowserClient } from '@supabase/ssr';
+import { useLang } from '../../lib/useLang';
+import { LangSwitcher } from '../../components/LangSwitcher';
+
 export default function ResetPasswordPage() {
+  const { t } = useLang();
   const router = useRouter();
-  const supabase = getSupabaseClient();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [ready, setReady] = useState(false);
-  // Supabase redirects here with #access_token in URL — it auto-sets the session
+  const [verifying, setVerifying] = useState(true);
+
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
+
   useEffect(() => {
-    supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setReady(true);
+    supabase.auth.getSession().then(({ data }) => {
+      setVerifying(false);
     });
-  }, [supabase]);
-  async function handleReset(e: React.FormEvent) {
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (password.length < 8) { setError('Hasło musi mieć minimum 8 znaków.'); return; }
-    if (password !== confirm) { setError('Hasła nie są identyczne.'); return; }
+
+    if (password.length < 8) {
+      setError(t('reset_err_short'));
+      return;
+    }
+    if (password !== confirm) {
+      setError(t('reset_err_mismatch'));
+      return;
+    }
+
     setLoading(true);
     const { error } = await supabase.auth.updateUser({ password });
     setLoading(false);
-    if (error) { setError('Nie udało się zmienić hasła. Spróbuj ponownie.'); return; }
-    router.push('/login?message=password_updated');
+
+    if (error) {
+      setError(t('reset_err_failed'));
+    } else {
+      router.push('/dashboard');
+    }
+  };
+
+  if (verifying) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-sm text-gray-500">{t('reset_verifying')}</p>
+      </div>
+    );
   }
-  if (!ready) return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-      <div className="text-slate-400 text-sm">Weryfikowanie linku...</div>
-    </div>
-  );
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-5xl font-black text-blue-600 tracking-tight">blino</h1>
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
+      <div className="w-full max-w-sm">
+        <div className="flex justify-end mb-4">
+          <LangSwitcher />
         </div>
-        <div className="card p-8">
-          <h2 className="text-xl font-bold text-slate-800 mb-6">Nowe hasło</h2>
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">
-              {error}
-            </div>
-          )}
-          <form onSubmit={handleReset} className="space-y-4">
+
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+          <h1 className="text-xl font-bold text-gray-900 mb-6">{t('reset_title')}</h1>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Nowe hasło</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('reset_new_pass')}</label>
               <input
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="min. 8 znaków"
                 required
-                autoComplete="new-password"
-                className="input-field"
+                className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              <p className="text-xs text-gray-400 mt-1">{t('reset_min_chars')}</p>
             </div>
+
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Powtórz hasło</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('reset_confirm_pass')}</label>
               <input
                 type="password"
                 value={confirm}
                 onChange={e => setConfirm(e.target.value)}
-                placeholder="••••••••"
                 required
-                autoComplete="new-password"
-                className={`input-field ${confirm && confirm !== password ? 'border-red-300' : ''}`}
+                className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-            <button type="submit" disabled={loading} className="btn-primary mt-2">
-              {loading ? 'Zapisywanie...' : 'Ustaw nowe hasło'}
+
+            {error && (
+              <p className="text-sm text-red-600">{error}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-gray-900 text-white py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition disabled:opacity-50"
+            >
+              {loading ? t('reset_saving') : t('reset_save')}
             </button>
           </form>
         </div>
