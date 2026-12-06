@@ -314,7 +314,7 @@ export default function DashboardClient({
               </div>
             ) : (
               <div className="space-y-3">
-                {upcoming.map(b => <BookingCard key={b.id} booking={b} canReview={false} />)}
+                {upcoming.map(b => <BookingCard key={b.id} booking={b} canReview={false} onCancel={() => window.location.reload()} />)}
               </div>
             )
           )}
@@ -469,13 +469,27 @@ function AddToCalendar({ booking: b }: { booking: Booking }) {
   );
 }
 
-function BookingCard({ booking: b, canReview, onReview }: {
+function BookingCard({ booking: b, canReview, onReview, onCancel }: {
   booking: Booking;
   canReview?: boolean;
   onReview?: () => void;
+  onCancel?: () => void;
 }) {
+  const supabase = getSupabaseClient();
+  const [cancelling, setCancelling] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  async function handleCancel() {
+    setCancelling(true);
+    await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id);
+    setCancelling(false);
+    setShowConfirm(false);
+    onCancel?.();
+  }
+
   const status = STATUS_CONFIG[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
   const isUpcoming = ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status);
+  const canCancel = ['pending_payment', 'paid'].includes(b.status);
 
   return (
     <div className="card p-4">
@@ -522,8 +536,48 @@ function BookingCard({ booking: b, canReview, onReview }: {
               Zamów ponownie
             </button>
           )}
+          {canCancel && (
+            <button
+              onClick={() => setShowConfirm(true)}
+              className="text-xs text-red-500 font-semibold hover:text-red-700"
+            >
+              Anuluj
+            </button>
+          )}
         </div>
       </div>
+
+      {showConfirm && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl p-6">
+            <h3 className="font-bold text-slate-800 mb-2">Anulować zamówienie?</h3>
+            {b.status === 'paid' ? (
+              <p className="text-sm text-slate-500 mb-5">
+                To zamówienie zostało opłacone. Skontaktujemy się z Tobą w sprawie zwrotu środków.
+              </p>
+            ) : (
+              <p className="text-sm text-slate-500 mb-5">
+                Zamówienie zostanie anulowane. Tej operacji nie można cofnąć.
+              </p>
+            )}
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowConfirm(false)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium"
+              >
+                Zostaw
+              </button>
+              <button
+                onClick={handleCancel}
+                disabled={cancelling}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
+              >
+                {cancelling ? 'Anuluję...' : 'Tak, anuluj'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
