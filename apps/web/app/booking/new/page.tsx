@@ -12,14 +12,13 @@ const SERVICES = [
 ];
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
-const RATE = 65; // zł/h
-const SUPPLIES_FEE = 20; // zł dopłata za środki sprzątaczki
+const RATE = 65;
+const SUPPLIES_FEE = 20;
 
 function getCalendarDays(year: number, month: number) {
-  // month: 0-11
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
-  const startDow = (firstDay.getDay() + 6) % 7; // Mon=0
+  const startDow = (firstDay.getDay() + 6) % 7;
   const days = [];
   for (let i = 0; i < startDow; i++) days.push(null);
   for (let d = 1; d <= lastDay.getDate(); d++) days.push(new Date(year, month, d));
@@ -30,14 +29,16 @@ export default function NewBookingPageWrapper() {
   return <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-10 h-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin" /></div>}><NewBookingPage /></Suspense>;
 }
 
+type Step = 'service' | 'address' | 'datetime' | 'cleaner' | 'summary';
+
 function NewBookingPage() {
   const router = useRouter();
   const params = useSearchParams();
   const supabase = getSupabaseClient();
 
-  const preferredCleanerId = params.get('cleaner') ?? '';
+  const preferredCleanerIdFromUrl = params.get('cleaner') ?? '';
 
-  const [step, setStep] = useState<'service' | 'address' | 'datetime' | 'summary'>('service');
+  const [step, setStep] = useState<Step>('service');
   const [service, setService] = useState('standard');
   const [addresses, setAddresses] = useState<any[]>([]);
   const [addressId, setAddressId] = useState('');
@@ -46,8 +47,12 @@ function NewBookingPage() {
   const [hours, setHours] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [preferredCleaner, setPreferredCleaner] = useState<{ id: string; full_name: string } | null>(null);
   const [suppliesOption, setSuppliesOption] = useState<'client' | 'cleaner'>('client');
+
+  // Cleaner selection
+  const [cleaners, setCleaners] = useState<any[]>([]);
+  const [cleanersLoading, setCleanersLoading] = useState(false);
+  const [selectedCleanerId, setSelectedCleanerId] = useState(preferredCleanerIdFromUrl);
 
   const todayDate = new Date();
   todayDate.setHours(0,0,0,0);
@@ -67,21 +72,36 @@ function NewBookingPage() {
       setAddresses(addrs ?? []);
       if (addrs?.length) setAddressId(addrs[0].id);
     });
+  }, [supabase, router]);
 
-    // Pobierz preferowaną sprzątaczkę jeśli podana w URL
-    if (preferredCleanerId) {
-      supabase
-        .from('profiles')
-        .select('id, full_name')
-        .eq('id', preferredCleanerId)
-        .single()
-        .then(({ data }) => { if (data) setPreferredCleaner(data); });
-    }
-  }, [supabase, router, preferredCleanerId]);
+  // Load cleaners when entering cleaner step
+  async function loadCleaners() {
+    setCleanersLoading(true);
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, full_name, phone, avatar_url')
+      .eq('role', 'cleaner')
+      .order('full_name');
+    setCleaners(data ?? []);
+    setCleanersLoading(false);
+  }
 
-  const baseHours = SERVICES.find(s => s.id === service)?.baseHours ?? 1;
+  function goToStep(next: Step) {
+    if (next === 'cleaner' && cleaners.length === 0) loadCleaners();
+    setStep(next);
+  }
+
   const suppliesTotal = suppliesOption === 'cleaner' ? SUPPLIES_FEE : 0;
   const price = hours * RATE + suppliesTotal;
+  const stepN = { service: 1, address: 2, datetime: 3, cleaner: 4, summary: 5 }[step];
+
+  function goBack() {
+    if (step === 'service') router.back();
+    else if (step === 'address') setStep('service');
+    else if (step === 'datetime') setStep('address');
+    else if (step === 'cleaner') setStep('datetime');
+    else if (step === 'summary') setStep('cleaner');
+  }
 
   async function handleSubmit() {
     setError('');
@@ -93,7 +113,7 @@ function NewBookingPage() {
     const { data: userData } = await supabase.auth.getUser();
     const addr = addresses.find(a => a.id === addressId);
 
-    const { data: bookingInsert, error: err } = await supabase.from('bookings').insert({
+    const { error: err } = await supabase.from('bookings').insert({
       client_id: userData.user?.id,
       service_type: service,
       scheduled_date: date,
@@ -103,7 +123,7 @@ function NewBookingPage() {
       cleaner_price: price * 0.82,
       status: 'pending_payment',
       supplies_by_cleaner: suppliesOption === 'cleaner',
-      preferred_cleaner_id: preferredCleanerId || null,
+      preferred_cleaner_id: selectedCleanerId || null,
       address_id: addressId,
       address_snapshot: addr ? {
         street: addr.street, city: addr.city,
@@ -111,9 +131,9 @@ function NewBookingPage() {
       } : {},
     });
 
-    setLoading(false);
-    if (err) { setError('Błąd podczas składania zamówienia.'); return; }
+    if (err) { setLoading(false); setError('Błąd podczas składania zamówienia.'); return; }
 
+    // Pobierz ID nowego zamówienia
     const { data: newBooking } = await supabase
       .from('bookings')
       .select('id')
@@ -124,14 +144,11 @@ function NewBookingPage() {
       .limit(1)
       .single();
 
-    // TRYB TESTOWY: od razu oznacz jako opłacone i odpал algorytm
-    // TODO: zastąpić Przelewy24/Stripe po rejestracji spółki
     if (newBooking?.id) {
       await supabase.from('bookings')
         .update({ status: 'paid', paid_at: new Date().toISOString() })
         .eq('id', newBooking.id);
 
-      // Send confirmation email (non-blocking)
       fetch('/api/email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -140,15 +157,13 @@ function NewBookingPage() {
           data: {
             email: userData.user?.email,
             name: userData.user?.user_metadata?.full_name?.split(' ')[0] || 'Kliencie',
-            date,
-            time,
+            date, time,
             address: addr ? `${addr.street}, ${addr.city}` : '',
             price,
           },
         }),
       }).catch(() => {});
 
-      // Trigger assign-cleaner (non-blocking)
       fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -156,28 +171,23 @@ function NewBookingPage() {
       }).catch(() => {});
     }
 
+    setLoading(false);
     router.push('/dashboard');
   }
 
-  const stepN = { service: 1, address: 2, datetime: 3, summary: 4 }[step];
+  const selectedCleaner = cleaners.find(c => c.id === selectedCleanerId) ?? null;
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header */}
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
         <div className="max-w-lg mx-auto px-4 h-14 flex items-center gap-3">
-          <button onClick={() => step === 'service' ? router.back() : setStep(
-            step === 'address' ? 'service' : step === 'datetime' ? 'address' : 'datetime'
-          )} className="text-slate-400 hover:text-slate-600">←</button>
+          <button onClick={goBack} className="text-slate-400 hover:text-slate-600 text-xl">←</button>
           <div className="flex-1">
             <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-blue-600 rounded-full transition-all"
-                style={{ width: `${stepN * 25}%` }}
-              />
+              <div className="h-full bg-blue-600 rounded-full transition-all" style={{ width: `${stepN * 20}%` }} />
             </div>
           </div>
-          <span className="text-xs text-slate-400">{stepN}/4</span>
+          <span className="text-xs text-slate-400">{stepN}/5</span>
         </div>
       </header>
 
@@ -186,32 +196,11 @@ function NewBookingPage() {
         {/* Step 1 — Service */}
         {step === 'service' && (
           <div>
-            {preferredCleaner && (
-              <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 mb-5 flex items-center gap-3">
-                <span className="text-xl">🧹</span>
-                <div>
-                  <p className="text-sm font-semibold text-green-800">
-                    Zamawiasz z {preferredCleaner.full_name}
-                  </p>
-                  <button
-                    onClick={() => setPreferredCleaner(null)}
-                    className="text-xs text-green-600 hover:underline"
-                  >
-                    Usuń preferencję
-                  </button>
-                </div>
-              </div>
-            )}
             <h2 className="text-xl font-bold text-slate-800 mb-5">Wybierz rodzaj sprzątania</h2>
             <div className="space-y-3">
               {SERVICES.map(s => (
-                <button
-                  key={s.id}
-                  onClick={() => setService(s.id)}
-                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${
-                    service === s.id ? 'ring-2 ring-blue-500' : ''
-                  }`}
-                >
+                <button key={s.id} onClick={() => setService(s.id)}
+                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${service === s.id ? 'ring-2 ring-blue-500' : ''}`}>
                   <span className="text-3xl">{s.emoji}</span>
                   <div className="flex-1">
                     <p className="font-semibold text-slate-800">{s.label}</p>
@@ -221,9 +210,7 @@ function NewBookingPage() {
                 </button>
               ))}
             </div>
-            <button onClick={() => setStep('address')} className="btn-primary mt-6">
-              Dalej →
-            </button>
+            <button onClick={() => setStep('address')} className="btn-primary mt-6">Dalej →</button>
           </div>
         )}
 
@@ -234,20 +221,13 @@ function NewBookingPage() {
             {addresses.length === 0 ? (
               <div className="card p-6 text-center">
                 <p className="text-slate-500 mb-4">Nie masz jeszcze zapisanych adresów.</p>
-                <a href="/addresses" className="btn-primary inline-block w-auto px-6">
-                  Dodaj adres
-                </a>
+                <a href="/addresses" className="btn-primary inline-block w-auto px-6">Dodaj adres</a>
               </div>
             ) : (
               <div className="space-y-3">
                 {addresses.map(addr => (
-                  <button
-                    key={addr.id}
-                    onClick={() => setAddressId(addr.id)}
-                    className={`w-full card p-4 text-left transition-all ${
-                      addressId === addr.id ? 'ring-2 ring-blue-500' : ''
-                    }`}
-                  >
+                  <button key={addr.id} onClick={() => setAddressId(addr.id)}
+                    className={`w-full card p-4 text-left transition-all ${addressId === addr.id ? 'ring-2 ring-blue-500' : ''}`}>
                     <div className="flex items-start justify-between">
                       <div>
                         <p className="font-semibold text-slate-800 text-sm">{addr.label}</p>
@@ -259,15 +239,11 @@ function NewBookingPage() {
                     </div>
                   </button>
                 ))}
-                <a href="/addresses" className="text-sm text-blue-600 hover:text-blue-700 font-medium block text-center pt-2">
-                  + Dodaj nowy adres
-                </a>
+                <a href="/addresses" className="text-sm text-blue-600 font-medium block text-center pt-2">+ Dodaj nowy adres</a>
               </div>
             )}
             {addresses.length > 0 && (
-              <button onClick={() => setStep('datetime')} className="btn-primary mt-6">
-                Dalej →
-              </button>
+              <button onClick={() => setStep('datetime')} className="btn-primary mt-6">Dalej →</button>
             )}
           </div>
         )}
@@ -279,7 +255,6 @@ function NewBookingPage() {
 
             <p className="text-sm font-semibold text-slate-700 mb-3">Wybierz dzień</p>
             <div className="card p-4 mb-5">
-              {/* Month nav */}
               <div className="flex items-center justify-between mb-3">
                 <button
                   onClick={() => { if (!canPrevMonth) return; if (calMonth === 0) { setCalMonth(11); setCalYear(y => y-1); } else setCalMonth(m => m-1); }}
@@ -293,13 +268,11 @@ function NewBookingPage() {
                   className="w-8 h-8 rounded-lg flex items-center justify-center text-lg text-slate-600 hover:bg-slate-100"
                 >›</button>
               </div>
-              {/* Day headers */}
               <div className="grid grid-cols-7 mb-1">
                 {['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(d => (
                   <div key={d} className="text-center text-xs font-semibold text-slate-400 py-1">{d}</div>
                 ))}
               </div>
-              {/* Days grid */}
               <div className="grid grid-cols-7 gap-y-1">
                 {calDays.map((d, i) => {
                   if (!d) return <div key={i} />;
@@ -308,16 +281,12 @@ function NewBookingPage() {
                   const isToday = d.getTime() === todayDate.getTime();
                   const isSelected = date === str;
                   return (
-                    <button
-                      key={str}
-                      disabled={isPast}
-                      onClick={() => !isPast && setDate(str)}
+                    <button key={str} disabled={isPast} onClick={() => !isPast && setDate(str)}
                       className={`mx-auto w-9 h-9 rounded-xl text-sm font-medium transition-all flex items-center justify-center
                         ${isSelected ? 'bg-blue-600 text-white' :
                           isPast ? 'text-slate-200 cursor-default' :
                           isToday ? 'border-2 border-blue-400 text-blue-600 font-bold' :
-                          'text-slate-700 hover:bg-blue-50'}`}
-                    >
+                          'text-slate-700 hover:bg-blue-50'}`}>
                       {d.getDate()}
                     </button>
                   );
@@ -328,34 +297,23 @@ function NewBookingPage() {
             <p className="text-sm font-semibold text-slate-700 mb-3">Godzina rozpoczęcia</p>
             <div className="grid grid-cols-4 gap-2 mb-6">
               {TIME_SLOTS.map(t => (
-                <button
-                  key={t}
-                  onClick={() => setTime(t)}
+                <button key={t} onClick={() => setTime(t)}
                   className={`py-2.5 rounded-xl text-sm font-medium border transition-all ${
-                    time === t
-                      ? 'bg-blue-600 border-blue-600 text-white'
-                      : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300'
-                  }`}
-                >
-                  {t}
-                </button>
+                    time === t ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300'
+                  }`}>{t}</button>
               ))}
             </div>
 
             <p className="text-sm font-semibold text-slate-700 mb-3">Środki czystości</p>
             <div className="grid grid-cols-2 gap-3 mb-6">
-              <button
-                onClick={() => setSuppliesOption('client')}
-                className={`card p-4 text-left transition-all ${suppliesOption === 'client' ? 'ring-2 ring-blue-500' : ''}`}
-              >
+              <button onClick={() => setSuppliesOption('client')}
+                className={`card p-4 text-left transition-all ${suppliesOption === 'client' ? 'ring-2 ring-blue-500' : ''}`}>
                 <span className="text-2xl">🧴</span>
                 <p className="font-semibold text-slate-800 text-sm mt-2">Moje środki</p>
                 <p className="text-xs text-slate-500 mt-0.5">Bez dopłaty</p>
               </button>
-              <button
-                onClick={() => setSuppliesOption('cleaner')}
-                className={`card p-4 text-left transition-all ${suppliesOption === 'cleaner' ? 'ring-2 ring-blue-500' : ''}`}
-              >
+              <button onClick={() => setSuppliesOption('cleaner')}
+                className={`card p-4 text-left transition-all ${suppliesOption === 'cleaner' ? 'ring-2 ring-blue-500' : ''}`}>
                 <span className="text-2xl">🛒</span>
                 <p className="font-semibold text-slate-800 text-sm mt-2">Sprzątaczka przynosi</p>
                 <p className="text-xs text-blue-600 font-semibold mt-0.5">+{SUPPLIES_FEE} zł</p>
@@ -364,62 +322,88 @@ function NewBookingPage() {
 
             <p className="text-sm font-semibold text-slate-700 mb-3">Liczba godzin</p>
             <div className="card p-4 flex items-center justify-between mb-6">
-              <button
-                onClick={() => setHours(h => Math.max(1, h - 0.5))}
-                className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200"
-              >−</button>
+              <button onClick={() => setHours(h => Math.max(1, h - 0.5))}
+                className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">−</button>
               <div className="text-center">
                 <span className="text-2xl font-bold text-slate-800">{hours}h</span>
                 <p className="text-sm text-blue-600 font-semibold mt-0.5">{price} zł</p>
               </div>
-              <button
-                onClick={() => setHours(h => Math.min(12, h + 0.5))}
-                className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200"
-              >+</button>
+              <button onClick={() => setHours(h => Math.min(12, h + 0.5))}
+                className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">+</button>
             </div>
 
-            <button
-              onClick={() => { if (date && time) setStep('summary'); }}
+            <button onClick={() => { if (date && time) goToStep('cleaner'); }}
               disabled={!date || !time}
-              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
               Dalej →
             </button>
           </div>
         )}
 
-        {/* Step 4 — Summary */}
+        {/* Step 4 — Cleaner */}
+        {step === 'cleaner' && (
+          <div>
+            <h2 className="text-xl font-bold text-slate-800 mb-2">Wybierz sprzątaczkę</h2>
+            <p className="text-sm text-slate-500 mb-5">Możesz wybrać konkretną osobę lub zostawić wybór nam.</p>
+
+            {cleanersLoading ? (
+              <div className="flex justify-center py-12">
+                <div className="w-8 h-8 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin" />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Opcja "dowolna" */}
+                <button onClick={() => setSelectedCleanerId('')}
+                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${selectedCleanerId === '' ? 'ring-2 ring-blue-500' : ''}`}>
+                  <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-2xl flex-shrink-0">🎲</div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-slate-800">Dowolna sprzątaczka</p>
+                    <p className="text-xs text-slate-500">Automatycznie przydzielimy najlepiej dopasowaną</p>
+                  </div>
+                  {selectedCleanerId === '' && <span className="text-blue-600">✓</span>}
+                </button>
+
+                {cleaners.map(c => (
+                  <button key={c.id} onClick={() => setSelectedCleanerId(c.id)}
+                    className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${selectedCleanerId === c.id ? 'ring-2 ring-blue-500' : ''}`}>
+                    <div className="w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold text-slate-600 flex-shrink-0 overflow-hidden">
+                      {c.avatar_url
+                        ? <img src={c.avatar_url} alt={c.full_name} className="w-full h-full object-cover" />
+                        : c.full_name?.[0]?.toUpperCase()}
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-semibold text-slate-800">{c.full_name}</p>
+                      {c.phone && <p className="text-xs text-slate-500">{c.phone}</p>}
+                    </div>
+                    {selectedCleanerId === c.id && <span className="text-blue-600">✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button onClick={() => goToStep('summary')} className="btn-primary mt-6">
+              Dalej →
+            </button>
+          </div>
+        )}
+
+        {/* Step 5 — Summary */}
         {step === 'summary' && (
           <div>
             <h2 className="text-xl font-bold text-slate-800 mb-5">Podsumowanie</h2>
 
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">
-                {error}
-              </div>
+              <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">{error}</div>
             )}
 
             <div className="card p-5 space-y-4 mb-6">
               <Row label="Usługa" value={SERVICES.find(s => s.id === service)?.label ?? service} />
-              {preferredCleaner && (
-                <Row label="Sprzątaczka" value={preferredCleaner.full_name} />
-              )}
-              <Row
-                label="Adres"
-                value={(() => {
-                  const a = addresses.find(a => a.id === addressId);
-                  return a ? `${a.street}, ${a.city}` : '—';
-                })()}
-              />
-              <Row
-                label="Data"
-                value={date ? new Date(date).toLocaleDateString('pl-PL', {
-                  weekday: 'long', day: 'numeric', month: 'long'
-                }) : '—'}
-              />
+              <Row label="Adres" value={(() => { const a = addresses.find(a => a.id === addressId); return a ? `${a.street}, ${a.city}` : '—'; })()} />
+              <Row label="Data" value={date ? new Date(date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) : '—'} />
               <Row label="Godzina" value={time} />
               <Row label="Czas" value={`${hours} godz.`} />
               <Row label="Środki" value={suppliesOption === 'cleaner' ? `Sprzątaczka przynosi (+${SUPPLIES_FEE} zł)` : 'Własne środki'} />
+              <Row label="Sprzątaczka" value={selectedCleaner ? selectedCleaner.full_name : 'Automatyczny wybór'} />
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-slate-800">Razem</span>
