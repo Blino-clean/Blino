@@ -492,6 +492,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
   onCancel?: () => void;
 }) {
   const supabase = getSupabaseClient();
+  const router = useRouter();
   const { t, lang } = useLang();
   const [cancelling, setCancelling] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -502,6 +503,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
     setCancelling(false);
     setShowConfirm(false);
     onCancel?.();
+    router.refresh();
   }
 
   const status = getStatusConfig(b.status, t);
