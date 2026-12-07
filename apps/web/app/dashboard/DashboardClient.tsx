@@ -506,7 +506,6 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
     setCancelling(false);
     if (error) {
       console.error('Cancel error:', error);
-      alert('Błąd anulowania: ' + error.message);
       return;
     }
     setShowConfirm(false);
