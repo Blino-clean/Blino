@@ -162,12 +162,15 @@ export default function PayBookingPage() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 max-w-sm w-full overflow-hidden">
 
-        <div className="bg-blue-600 p-6 text-white text-center">
-          <div className="text-4xl mb-2">💳</div>
-          <h1 className="text-xl font-bold">{t('bpay_header')}</h1>
-          <p className="text-blue-100 text-sm mt-1">{t('bpay_header_sub')}</p>
-          <div className="mt-2 flex justify-center">
+        <div className="bg-blue-600 p-4 text-white">
+          <div className="flex items-center justify-between mb-3">
+            <button onClick={() => router.push('/dashboard')} className="text-blue-200 hover:text-white text-xl leading-none">←</button>
             <LangSwitcher />
+          </div>
+          <div className="text-center">
+            <div className="text-4xl mb-2">💳</div>
+            <h1 className="text-xl font-bold">{t('bpay_header')}</h1>
+            <p className="text-blue-100 text-sm mt-1">{t('bpay_header_sub')}</p>
           </div>
         </div>
 

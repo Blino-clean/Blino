@@ -48,14 +48,23 @@ function BookingStatusInner() {
     check();
   }, [searchParams]);
 
+  const BackHeader = () => (
+    <div className="bg-white border-b px-4 h-14 flex items-center">
+      <button onClick={() => router.push('/dashboard')} className="text-slate-400 hover:text-slate-600 text-xl">←</button>
+    </div>
+  );
+
   if (status === 'loading') {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
-        <div className="text-center max-w-sm">
-          <div className="text-5xl mb-4 animate-pulse">⏳</div>
-          <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_confirming')}</h1>
-          <p className="text-sm text-gray-500 mb-1">{t('bstatus_wait1')}</p>
-          <p className="text-sm text-gray-400">{t('bstatus_wait2')}</p>
+      <div className="min-h-screen bg-gray-50">
+        <BackHeader />
+        <div className="flex flex-col items-center justify-center px-4 py-24">
+          <div className="text-center max-w-sm">
+            <div className="text-5xl mb-4 animate-pulse">⏳</div>
+            <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_confirming')}</h1>
+            <p className="text-sm text-gray-500 mb-1">{t('bstatus_wait1')}</p>
+            <p className="text-sm text-gray-400">{t('bstatus_wait2')}</p>
+          </div>
         </div>
       </div>
     );
@@ -63,17 +72,20 @@ function BookingStatusInner() {
 
   if (status === 'paid') {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
-        <div className="text-center max-w-sm">
-          <div className="text-5xl mb-4">✅</div>
-          <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_paid_title')}</h1>
-          <p className="text-sm text-gray-500 mb-6">{t('bstatus_paid_sub')}</p>
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="bg-gray-900 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition"
-          >
-            {t('bstatus_paid_btn')}
-          </button>
+      <div className="min-h-screen bg-gray-50">
+        <BackHeader />
+        <div className="flex flex-col items-center justify-center px-4 py-24">
+          <div className="text-center max-w-sm">
+            <div className="text-5xl mb-4">✅</div>
+            <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_paid_title')}</h1>
+            <p className="text-sm text-gray-500 mb-6">{t('bstatus_paid_sub')}</p>
+            <button
+              onClick={() => router.push('/dashboard')}
+              className="bg-gray-900 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition"
+            >
+              {t('bstatus_paid_btn')}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -81,34 +93,40 @@ function BookingStatusInner() {
 
   if (status === 'cancelled') {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
-        <div className="text-center max-w-sm">
-          <div className="text-5xl mb-4">❌</div>
-          <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_cancelled_title')}</h1>
-          <p className="text-sm text-gray-500 mb-6">{t('bstatus_cancelled_sub')}</p>
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="bg-gray-900 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition"
-          >
-            {t('bstatus_cancelled_btn')}
-          </button>
+      <div className="min-h-screen bg-gray-50">
+        <BackHeader />
+        <div className="flex flex-col items-center justify-center px-4 py-24">
+          <div className="text-center max-w-sm">
+            <div className="text-5xl mb-4">❌</div>
+            <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_cancelled_title')}</h1>
+            <p className="text-sm text-gray-500 mb-6">{t('bstatus_cancelled_sub')}</p>
+            <button
+              onClick={() => router.push('/dashboard')}
+              className="bg-gray-900 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition"
+            >
+              {t('bstatus_cancelled_btn')}
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
-      <div className="text-center max-w-sm">
-        <div className="text-5xl mb-4">🕐</div>
-        <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_delayed_title')}</h1>
-        <p className="text-sm text-gray-500 mb-6">{t('bstatus_delayed_sub')}</p>
-        <button
-          onClick={() => router.push('/dashboard')}
-          className="bg-gray-900 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition"
-        >
-          {t('bstatus_delayed_btn')}
-        </button>
+    <div className="min-h-screen bg-gray-50">
+      <BackHeader />
+      <div className="flex flex-col items-center justify-center px-4 py-24">
+        <div className="text-center max-w-sm">
+          <div className="text-5xl mb-4">🕐</div>
+          <h1 className="text-xl font-bold text-gray-900 mb-2">{t('bstatus_delayed_title')}</h1>
+          <p className="text-sm text-gray-500 mb-6">{t('bstatus_delayed_sub')}</p>
+          <button
+            onClick={() => router.push('/dashboard')}
+            className="bg-gray-900 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-gray-700 transition"
+          >
+            {t('bstatus_delayed_btn')}
+          </button>
+        </div>
       </div>
     </div>
   );
