@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
+import { CITIES, getDistrictsByCity } from '../../lib/cities';
 
 type Address = {
   id: string;
@@ -19,20 +20,7 @@ type Address = {
   is_default: boolean;
 };
 
-const CITIES_DISTRICTS: Record<string, string[]> = {
-  'Warszawa': [
-    'Bemowo','Białołęka','Bielany','Mokotów','Ochota','Praga-Południe','Praga-Północ',
-    'Rembertów','Śródmieście','Targówek','Ursus','Ursynów','Wawer','Wesoła',
-    'Wilanów','Włochy','Wola','Żoliborz',
-  ],
-  'Katowice': [
-    'Brynów-Osiedle Zgrzebnioka','Dąb','Dąbrówka Mała','Giszowiec','Janów-Nikiszowiec',
-    'Kostuchna','Koszutka','Ligota-Panewniki','Murcki','Ochojec',
-    'Osiedle Paderewskiego-Muchowiec','Piotrowice-Ochojec','Podlesie','Śródmieście',
-    'Szopienice-Burowiec','Tysiąclecie','Wełnowiec-Józefowiec','Witosa',
-    'Załęska Hałda-Brynów','Załęże','Zawodzie','Zarzecze',
-  ],
-};
+
 
 const EMPTY_FORM = { label: '', street: '', city: '', district: '', floor: '', access_notes: '' };
 
@@ -47,8 +35,8 @@ export default function AddressesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const availableCities = Object.keys(CITIES_DISTRICTS);
-  const availableDistricts = form.city ? CITIES_DISTRICTS[form.city] ?? [] : [];
+  
+  const availableDistricts = form.city ? getDistrictsByCity(form.city) : [];
 
   async function load(uid: string) {
     const { data } = await supabase
@@ -183,9 +171,9 @@ export default function AddressesPage() {
                   onChange={e => setForm(f => ({ ...f, city: e.target.value, district: '' }))}
                   className="input-field text-sm"
                 >
-                  <option value="">Wybierz miasto...</option>
-                  {availableCities.map(c => (
-                    <option key={c} value={c}>{c}</option>
+                  <option value="">{t('addr_choose_city')}</option>
+                  {CITIES.map(city => (
+                    <option key={city.id} value={city.name}>{city.name}</option>
                   ))}
                 </select>
               </div>
@@ -198,10 +186,10 @@ export default function AddressesPage() {
                   disabled={!form.city}
                 >
                   <option value="">
-                    {form.city ? 'Wybierz dzielnicę...' : 'Najpierw wybierz miasto'}
+                    {form.city ? t('addr_choose_district') : t('addr_choose_city_first')}
                   </option>
                   {availableDistricts.map(d => (
-                    <option key={d} value={d}>{d}</option>
+                    <option key={d.id} value={d.name}>{d.name}</option>
                   ))}
                 </select>
               </div>

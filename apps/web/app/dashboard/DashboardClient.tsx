@@ -506,7 +506,13 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
 
   const status = getStatusConfig(b.status, t);
   const isUpcoming = ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status);
-  const canCancel = ['pending_payment', 'paid'].includes(b.status);
+  const canCancel = (() => {
+    if (!['pending_payment', 'paid', 'assigned', 'confirmed'].includes(b.status)) return false;
+    if (!b.scheduled_date || !b.scheduled_time) return true;
+    const bookingDateTime = new Date(`${b.scheduled_date}T${b.scheduled_time}`);
+    const hoursUntil = (bookingDateTime.getTime() - Date.now()) / 36e5;
+    return hoursUntil >= 12;
+  })();
 
   return (
     <div className="card p-4">
@@ -570,11 +576,11 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
             <h3 className="font-bold text-slate-800 mb-2">{t('cancel_booking_q')}</h3>
             {b.status === 'paid' ? (
               <p className="text-sm text-slate-500 mb-5">
-                To zamówienie zostało opłacone. Skontaktujemy się z Tobą w sprawie zwrotu środków.
+                {t('cancel_paid_msg')}
               </p>
             ) : (
               <p className="text-sm text-slate-500 mb-5">
-                Zamówienie zostanie anulowane. Tej operacji nie można cofnąć.
+                {t('cancel_unpaid_msg')}
               </p>
             )}
             <div className="flex gap-3">
