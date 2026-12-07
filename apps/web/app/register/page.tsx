@@ -61,6 +61,17 @@ function RegisterPage() {
       return;
     }
 
+    // Send welcome email
+    try {
+      await fetch('/api/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'welcome',
+          data: { email, name: fullName.split(' ')[0] },
+        }),
+      });
+    } catch (e) {}
     router.push("/dashboard");
   }
 

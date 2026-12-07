@@ -94,5 +94,20 @@ export async function POST(req: NextRequest) {
     await sendEmail(email, '❌ Zamówienie anulowane – blino', html);
   }
 
+  if (type === 'welcome') {
+    const { email, name } = data;
+    const html = `
+      <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
+        <h2 style="color:#2563eb">👋 Witaj w blino!</h2>
+        <p>Cześć <strong>${name}</strong>,</p>
+        <p>Cieszmy się, że jesteś z nami! Twoje konto zostało założone i możesz już zamawiać sprzątanie.</p>
+        <a href="https://blino.pl/booking/new" style="display:inline-block;background:#2563eb;color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0">Zamów pierwsze sprzątanie →</a>
+        <p style="color:#64748b;font-size:14px">Masz pytania? Napisz do nas na <a href="mailto:pomoc@blino.pl">pomoc@blino.pl</a></p>
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+        <p style="color:#94a3b8;font-size:12px">blino — czysto, szybko, pewnie | <a href="https://blino.pl">blino.pl</a></p>
+      </div>`;
+    await sendEmail(email, '👋 Witaj w blino!', html);
+  }
+
   return NextResponse.json({ ok: true });
 }

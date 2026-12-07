@@ -77,6 +77,17 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
   async function updateStatus(id: string, status: string) {
     setActionLoading(id);
     await supabase.from('bookings').update({ status }).eq('id', id);
+    if (status === 'completed') {
+      try {
+        await fetch('/api/email/completed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ booking_id: id }),
+        });
+      } catch (e) {
+        console.error('Email error:', e);
+      }
+    }
     setActionLoading(null);
     window.location.reload();
   }
