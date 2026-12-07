@@ -499,8 +499,16 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
 
   async function handleCancel() {
     setCancelling(true);
-    await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id);
+    const { error } = await supabase
+      .from('bookings')
+      .update({ status: 'cancelled' })
+      .eq('id', b.id);
     setCancelling(false);
+    if (error) {
+      console.error('Cancel error:', error);
+      alert('Błąd anulowania: ' + error.message);
+      return;
+    }
     setShowConfirm(false);
     onCancel?.();
     router.refresh();
