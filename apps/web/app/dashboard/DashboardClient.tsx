@@ -506,12 +506,15 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
 
   const status = getStatusConfig(b.status, t);
   const isUpcoming = ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status);
-  const canCancel = (() => {
-    if (!['pending_payment', 'paid', 'assigned', 'confirmed'].includes(b.status)) return false;
-    if (!b.scheduled_date || !b.scheduled_time) return true;
+  const { canCancel, tooLate } = (() => {
+    if (!['pending_payment', 'paid', 'assigned', 'confirmed'].includes(b.status))
+      return { canCancel: false, tooLate: false };
+    if (!b.scheduled_date || !b.scheduled_time)
+      return { canCancel: true, tooLate: false };
     const bookingDateTime = new Date(`${b.scheduled_date}T${b.scheduled_time}`);
     const hoursUntil = (bookingDateTime.getTime() - Date.now()) / 36e5;
-    return hoursUntil >= 12;
+    if (hoursUntil >= 12) return { canCancel: true, tooLate: false };
+    return { canCancel: false, tooLate: true };
   })();
 
   return (
@@ -567,6 +570,11 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
               {t('cancel')}
             </button>
           )}
+          {tooLate && (
+            <span className="text-xs text-slate-400 italic">
+              {t('cancel_too_late')}
+            </span>
+          )}
         </div>
       </div>
 
@@ -576,11 +584,11 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
             <h3 className="font-bold text-slate-800 mb-2">{t('cancel_booking_q')}</h3>
             {b.status === 'paid' ? (
               <p className="text-sm text-slate-500 mb-5">
-                {t('cancel_paid_msg')}
+                {t('cancel_paid_info')}
               </p>
             ) : (
               <p className="text-sm text-slate-500 mb-5">
-                {t('cancel_unpaid_msg')}
+                {t('cancel_free_info')}
               </p>
             )}
             <div className="flex gap-3">
