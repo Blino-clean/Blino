@@ -509,6 +509,31 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
       return;
     }
     setShowConfirm(false);
+    // Send cancellation email
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.email) {
+        const addr = b.address_snapshot
+          ? `${b.address_snapshot.street}, ${b.address_snapshot.city}`
+          : '';
+        await fetch('/api/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'booking_cancelled',
+            data: {
+              email: user.email,
+              name: user.user_metadata?.full_name?.split(' ')[0] ?? 'Kliencie',
+              date: b.scheduled_date,
+              time: b.scheduled_time?.substring(0, 5),
+              address: addr,
+            },
+          }),
+        });
+      }
+    } catch (e) {
+      console.error('Email error:', e);
+    }
     onCancel?.();
     router.refresh();
   }

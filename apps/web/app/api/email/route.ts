@@ -75,5 +75,24 @@ export async function POST(req: NextRequest) {
     await sendEmail(email, '⏰ Jutro masz sprzątanie – blino', html);
   }
 
+  if (type === 'booking_cancelled') {
+    const { email, name, date, time, address } = data;
+    const html = `
+      <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
+        <h2 style="color:#dc2626">❌ Zamówienie anulowane</h2>
+        <p>Cześć <strong>${name}</strong>,</p>
+        <p>Twoje zamówienie zostało anulowane.</p>
+        <table style="width:100%;border-collapse:collapse;margin:20px 0">
+          <tr><td style="padding:8px;color:#64748b">📅 Data:</td><td style="padding:8px"><strong>${date}</strong></td></tr>
+          <tr><td style="padding:8px;color:#64748b">🕐 Godzina:</td><td style="padding:8px"><strong>${time}</strong></td></tr>
+          <tr><td style="padding:8px;color:#64748b">📍 Adres:</td><td style="padding:8px"><strong>${address}</strong></td></tr>
+        </table>
+        <p style="color:#64748b;font-size:14px">Jeśli to pomyłka lub chcesz zamówić ponownie, zapraszamy na <a href="https://blino.pl">blino.pl</a>.</p>
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+        <p style="color:#94a3b8;font-size:12px">blino — czysto, szybko, pewnie | <a href="https://blino.pl">blino.pl</a></p>
+      </div>`;
+    await sendEmail(email, '❌ Zamówienie anulowane – blino', html);
+  }
+
   return NextResponse.json({ ok: true });
 }
