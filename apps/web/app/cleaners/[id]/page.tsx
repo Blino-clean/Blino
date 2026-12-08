@@ -204,9 +204,9 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
                       </div>
                       {r.booking && (
                         <p className="text-xs text-slate-400 mt-0.5">
-                          {SERVICE_LABELS[r.booking.service_type] ?? r.booking.service_type}
+                          {SERVICE_LABELS[(r.booking as any).service_type] ?? (r.booking as any).service_type}
                           {' · '}
-                          {new Date(r.booking.scheduled_date).toLocaleDateString('pl-PL', {
+                          {new Date((r.booking as any).scheduled_date).toLocaleDateString('pl-PL', {
                             day: 'numeric', month: 'long', year: 'numeric',
                           })}
                         </p>
