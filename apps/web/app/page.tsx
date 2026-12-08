@@ -19,7 +19,7 @@ const T = {
     tagline: 'Sprzątanie na żądanie',
     headline1: 'Czyste mieszkanie',
     headline2: 'bez stresu.',
-    sub: 'Sprawdzone sprzątaczki, elastyczne terminy.',
+    sub: 'Sprawdzony zespół, elastyczne terminy.',
     login: 'Zaloguj się',
     orderTitle: 'Zamów sprzątanie',
     serviceLabel: 'Rodzaj sprzątania',
@@ -28,6 +28,8 @@ const T = {
     timeLabel: 'Godzina',
     timePlaceholder: 'Wybierz',
     hoursLabel: 'Liczba godzin',
+    hoursHint: ['Kawalerka','1 sypialnia','2 sypialnie','3 sypialnie','4+ sypialni'],
+    hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Miasto / dzielnica',
     cityPlaceholder: 'np. Katowice, Śródmieście',
     cta: (p: number) => `Zamów za ${p} zł →`,
@@ -35,7 +37,7 @@ const T = {
     how: 'Jak to działa?',
     steps: [
       { t: 'Wybierz termin', d: 'Podaj datę, godzinę i ile godzin potrzebujesz.' },
-      { t: 'Utwórz konto', d: 'Rejestracja w 30 sekund. Możesz wybrać konkretną sprzątaczkę.' },
+      { t: 'Utwórz konto', d: 'Rejestracja w 30 sekund. Możesz wybrać konkretną osobę ze zespołu.' },
       { t: 'Gotowe!', d: 'Sprzątaczka przyjedzie punktualnie. Oceń pracę po zakończeniu.' },
     ],
     stepLabel: 'Krok',
@@ -52,13 +54,13 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Utwórz konto i zamów →' : 'Zaloguj się i zamów →',
     loading: 'Chwila...',
     back: '← Wróć',
-    proof: ['4.9/5 średnia ocen sprzątaczek','Weryfikowane specjalistki','Bezpieczna płatność online (Przelewy24)'],
+    proof: ['4.9/5 średnia ocena zespołu','Weryfikowani specjaliści','Bezpieczna płatność online (Przelewy24)'],
   },
   en: {
     tagline: 'Cleaning on demand',
     headline1: 'Clean home,',
     headline2: 'zero stress.',
-    sub: 'Vetted cleaners, flexible scheduling.',
+    sub: 'Vetted cleaning team, flexible scheduling.',
     login: 'Log in',
     orderTitle: 'Book cleaning',
     serviceLabel: 'Service type',
@@ -67,6 +69,8 @@ const T = {
     timeLabel: 'Time',
     timePlaceholder: 'Pick time',
     hoursLabel: 'Hours',
+    hoursHint: ['Studio','1 bedroom','2 bedrooms','3 bedrooms','4+ bedrooms'],
+    hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'City / district',
     cityPlaceholder: 'e.g. Katowice, Centre',
     cta: (p: number) => `Book for ${p} zł →`,
@@ -74,8 +78,8 @@ const T = {
     how: 'How it works',
     steps: [
       { t: 'Pick a slot', d: 'Choose date, time and how many hours you need.' },
-      { t: 'Create account', d: 'Sign up in 30 seconds. Pick your preferred cleaner.' },
-      { t: 'Done!', d: 'Your cleaner arrives on time. Rate the job after.' },
+      { t: 'Create account', d: 'Sign up in 30 seconds. Pick your preferred cleaning specialist.' },
+      { t: 'Done!', d: 'Your cleaning specialist arrives on time. Rate the job after.' },
     ],
     stepLabel: 'Step',
     err: 'Please fill in date, time and city.',
@@ -91,13 +95,13 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Create account & book →' : 'Log in & book →',
     loading: 'Just a sec...',
     back: '← Back',
-    proof: ['4.9/5 average cleaner rating','Verified professionals','Secure online payment (Przelewy24)'],
+    proof: ['4.9/5 average team rating','Verified professionals','Secure online payment (Przelewy24)'],
   },
   uk: {
     tagline: 'Прибирання на вимогу',
     headline1: 'Чиста квартира',
     headline2: 'без зайвого клопоту.',
-    sub: 'Перевірені прибиральниці, зручний графік.',
+    sub: 'Перевірена команда, зручний графік.',
     login: 'Увійти',
     orderTitle: 'Замовити прибирання',
     serviceLabel: 'Тип прибирання',
@@ -106,6 +110,8 @@ const T = {
     timeLabel: 'Час',
     timePlaceholder: 'Оберіть',
     hoursLabel: 'Кількість годин',
+    hoursHint: ['Студія','1 кімната','2 кімнати','3 кімнати','4+ кімнати'],
+    hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Місто / район',
     cityPlaceholder: 'напр. Катовіце, центр',
     cta: (p: number) => `Замовити за ${p} zł →`,
@@ -113,8 +119,8 @@ const T = {
     how: 'Як це працює?',
     steps: [
       { t: 'Оберіть термін', d: 'Вкажіть дату, час і скільки годин потрібно.' },
-      { t: 'Створіть акаунт', d: 'Реєстрація за 30 секунд. Можна обрати конкретну прибиральницю.' },
-      { t: 'Готово!', d: 'Прибиральниця приїде вчасно. Оцініть роботу після завершення.' },
+      { t: 'Створіть акаунт', d: 'Реєстрація за 30 секунд. Можна обрати конкретного фахівця.' },
+      { t: 'Готово!', d: 'Фахівець приїде вчасно. Оцініть роботу після завершення.' },
     ],
     stepLabel: 'Крок',
     err: 'Заповніть дату, час і місто.',
@@ -130,13 +136,13 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Створити акаунт і замовити →' : 'Увійти і замовити →',
     loading: 'Зачекайте...',
     back: '← Назад',
-    proof: ['4.9/5 середня оцінка прибиральниць','Перевірені фахівці','Безпечна оплата онлайн (Przelewy24)'],
+    proof: ['4.9/5 середня оцінка команди','Перевірені фахівці','Безпечна оплата онлайн (Przelewy24)'],
   },
   ru: {
     tagline: 'Уборка по запросу',
     headline1: 'Чистая квартира',
     headline2: 'без лишних хлопот.',
-    sub: 'Проверенные уборщицы, удобное расписание.',
+    sub: 'Проверенная команда, удобное расписание.',
     login: 'Войти',
     orderTitle: 'Заказать уборку',
     serviceLabel: 'Тип уборки',
@@ -145,6 +151,8 @@ const T = {
     timeLabel: 'Время',
     timePlaceholder: 'Выберите',
     hoursLabel: 'Количество часов',
+    hoursHint: ['Студия','1 комната','2 комнаты','3 комнаты','4+ комнаты'],
+    hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Город / район',
     cityPlaceholder: 'напр. Варшава, центр',
     cta: (p: number) => `Заказать за ${p} zł →`,
@@ -152,7 +160,7 @@ const T = {
     how: 'Как это работает?',
     steps: [
       { t: 'Выберите время', d: 'Укажите дату, время и сколько часов нужно.' },
-      { t: 'Создайте аккаунт', d: 'Регистрация за 30 секунд. Можно выбрать конкретную уборщицу.' },
+      { t: 'Создайте аккаунт', d: 'Регистрация за 30 секунд. Можно выбрать конкретного специалиста.' },
       { t: 'Готово!', d: 'Уборщица приедет вовремя. Оцените работу после завершения.' },
     ],
     stepLabel: 'Шаг',
@@ -175,7 +183,7 @@ const T = {
     tagline: 'Reinigung auf Abruf',
     headline1: 'Saubere Wohnung,',
     headline2: 'kein Stress.',
-    sub: 'Geprüfte Reinigungskräfte, flexible Termine.',
+    sub: 'Geprüftes Reinigungsteam, flexible Termine.',
     login: 'Anmelden',
     orderTitle: 'Reinigung buchen',
     serviceLabel: 'Art der Reinigung',
@@ -184,6 +192,8 @@ const T = {
     timeLabel: 'Uhrzeit',
     timePlaceholder: 'Auswählen',
     hoursLabel: 'Stunden',
+    hoursHint: ['Studio','1 Zimmer','2 Zimmer','3 Zimmer','4+ Zimmer'],
+    hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Stadt / Bezirk',
     cityPlaceholder: 'z.B. Warschau, Zentrum',
     cta: (p: number) => `Buchen für ${p} zł →`,
@@ -191,8 +201,8 @@ const T = {
     how: 'Wie funktioniert es?',
     steps: [
       { t: 'Termin wählen', d: 'Datum, Uhrzeit und Stundenzahl angeben.' },
-      { t: 'Konto erstellen', d: 'Registrierung in 30 Sekunden. Reinigungskraft wählbar.' },
-      { t: 'Fertig!', d: 'Die Reinigungskraft kommt pünktlich. Bewertung nach Abschluss.' },
+      { t: 'Konto erstellen', d: 'Registrierung in 30 Sekunden. Reinigungsspezialist wählbar.' },
+      { t: 'Fertig!', d: 'Unser Spezialist kommt pünktlich. Bewertung nach Abschluss.' },
     ],
     stepLabel: 'Schritt',
     err: 'Bitte Datum, Uhrzeit und Stadt ausfüllen.',
@@ -208,13 +218,13 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Konto erstellen & buchen →' : 'Anmelden & buchen →',
     loading: 'Moment...',
     back: '← Zurück',
-    proof: ['4.9/5 Durchschnittsbewertung','Geprüfte Fachkräfte','Sichere Zahlung (Przelewy24)'],
+    proof: ['4.9/5 Durchschnittsbewertung','Geprüfte Fachleute','Sichere Zahlung (Przelewy24)'],
   },
   es: {
     tagline: 'Limpieza a demanda',
     headline1: 'Casa limpia,',
     headline2: 'sin estrés.',
-    sub: 'Limpiadoras verificadas, horarios flexibles.',
+    sub: 'Equipo verificado, horarios flexibles.',
     login: 'Iniciar sesión',
     orderTitle: 'Pedir limpieza',
     serviceLabel: 'Tipo de limpieza',
@@ -223,6 +233,8 @@ const T = {
     timeLabel: 'Hora',
     timePlaceholder: 'Elegir',
     hoursLabel: 'Horas',
+    hoursHint: ['Estudio','1 habitación','2 habitaciones','3 habitaciones','4+ habitaciones'],
+    hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Ciudad / barrio',
     cityPlaceholder: 'ej. Varsovia, centro',
     cta: (p: number) => `Pedir por ${p} zł →`,
@@ -230,8 +242,8 @@ const T = {
     how: '¿Cómo funciona?',
     steps: [
       { t: 'Elige horario', d: 'Indica fecha, hora y cuántas horas necesitas.' },
-      { t: 'Crea tu cuenta', d: 'Registro en 30 segundos. Puedes elegir limpiadora.' },
-      { t: '¡Listo!', d: 'La limpiadora llegará a tiempo. Valora el trabajo al final.' },
+      { t: 'Crea tu cuenta', d: 'Registro en 30 segundos. Puedes elegir a tu especialista.' },
+      { t: '¡Listo!', d: 'Tu especialista llegará a tiempo. Valora el trabajo al final.' },
     ],
     stepLabel: 'Paso',
     err: 'Rellena fecha, hora y ciudad.',
@@ -247,13 +259,13 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Crear cuenta y pedir →' : 'Entrar y pedir →',
     loading: 'Un momento...',
     back: '← Volver',
-    proof: ['4.9/5 valoración media','Profesionales verificadas','Pago seguro (Przelewy24)'],
+    proof: ['4.9/5 valoración media','Profesionales verificados','Pago seguro (Przelewy24)'],
   },
   fr: {
     tagline: 'Nettoyage à la demande',
     headline1: 'Appartement propre,',
     headline2: 'sans stress.',
-    sub: 'Agents vérifiés, horaires flexibles.',
+    sub: 'Équipe vérifiée, horaires flexibles.',
     login: 'Se connecter',
     orderTitle: 'Réserver un nettoyage',
     serviceLabel: 'Type de nettoyage',
@@ -262,6 +274,8 @@ const T = {
     timeLabel: 'Heure',
     timePlaceholder: 'Choisir',
     hoursLabel: 'Heures',
+    hoursHint: ['Studio','1 pièce','2 pièces','3 pièces','4+ pièces'],
+    hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Ville / quartier',
     cityPlaceholder: 'ex. Varsovie, centre',
     cta: (p: number) => `Réserver pour ${p} zł →`,
@@ -269,8 +283,8 @@ const T = {
     how: 'Comment ça marche ?',
     steps: [
       { t: 'Choisir un créneau', d: "Indiquez date, heure et nombre d'heures." },
-      { t: 'Créer un compte', d: 'Inscription en 30 secondes. Choisissez votre agent.' },
-      { t: "C'est parti !", d: "L'agent arrive à l'heure. Notez le travail après." },
+      { t: 'Créer un compte', d: 'Inscription en 30 secondes. Choisissez votre spécialiste.' },
+      { t: "C'est parti !", d: "Notre spécialiste arrive à l'heure. Notez le travail après." },
     ],
     stepLabel: 'Étape',
     err: 'Veuillez remplir date, heure et ville.',
@@ -565,36 +579,45 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Liczba godzin */}
+            {/* Liczba godzin — suwak */}
             <div className="mb-5">
-              <div className="flex justify-between items-center mb-2">
+              <div className="flex justify-between items-center mb-3">
                 <label className="text-sm font-medium text-slate-700">{t.hoursLabel}</label>
-                <span className="text-sm font-bold text-[#0E9E7A]">{price} zł</span>
+                <span className="text-base font-black text-[#0E9E7A]">{hours}h · {price} zł</span>
               </div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setHours(h => Math.max(1, h-1))}
-                  className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition-colors flex items-center justify-center text-xl"
-                >−</button>
-                <div className="flex-1 text-center">
-                  <span className="text-3xl font-black text-slate-900">{hours}</span>
-                  <span className="text-slate-500 text-sm ml-1">godz.</span>
-                </div>
-                <button
-                  onClick={() => setHours(h => Math.min(8, h+1))}
-                  className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition-colors flex items-center justify-center text-xl"
-                >+</button>
-              </div>
-              <div className="mt-2 flex gap-2">
-                {[2,3,4,6].map(h => (
-                  <button
-                    key={h}
-                    onClick={() => setHours(h)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      hours === h ? 'bg-[#0E9E7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >{h}h</button>
+              <input
+                type="range"
+                min={1}
+                max={8}
+                step={1}
+                value={hours}
+                onChange={e => setHours(Number(e.target.value))}
+                className="w-full h-2 rounded-full appearance-none cursor-pointer"
+                style={{
+                  background: `linear-gradient(to right, #0E9E7A ${(hours-1)/7*100}%, #e2e8f0 ${(hours-1)/7*100}%)`,
+                  accentColor: '#0E9E7A',
+                }}
+              />
+              <div className="flex justify-between mt-1 mb-3">
+                {[1,2,3,4,5,6,7,8].map(h => (
+                  <span key={h} className={`text-xs font-semibold ${hours === h ? 'text-[#0E9E7A]' : 'text-slate-300'}`}>{h}</span>
                 ))}
+              </div>
+              {/* Wskazówki */}
+              <div className="bg-slate-50 rounded-xl px-3 py-2.5 border border-slate-100">
+                <p className="text-xs text-slate-400 mb-1.5 font-medium">💡 orientacyjnie:</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {t.hoursHint.map((label, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setHours(t.hoursHintH[i])}
+                      className={`text-xs transition-colors ${hours === t.hoursHintH[i] ? 'text-[#0E9E7A] font-bold' : 'text-slate-500 hover:text-[#0E9E7A]'}`}
+                    >
+                      {t.hoursHintH[i]}h — {label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
