@@ -134,6 +134,19 @@ const T = {
   },
 } as const;
 
+const BlinoLogo = ({ light = false }: { light?: boolean }) => (
+  <svg viewBox="0 0 280 72" width="112" height="29" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="56" height="56" rx="14" fill="#13274F"/>
+    <rect x="11" y="8" width="11" height="40" rx="3.5" fill="#FFFFFF"/>
+    <path d="M22 8 Q42 8 42 19 Q42 28 22 28 Z" fill="#FFFFFF"/>
+    <path d="M22 28 Q44 28 44 39 Q44 48 22 48 Z" fill="#0E9E7A"/>
+    <text x="66" y="39"
+          font-family="system-ui,-apple-system,Helvetica Neue,Arial,sans-serif"
+          font-size="30" font-weight="600" letter-spacing="-0.5"
+          fill={light ? "#FFFFFF" : "#13274F"}>blino</text>
+  </svg>
+);
+
 export default function LandingPage() {
   const router = useRouter();
   const supabase = getSupabaseClient();
@@ -210,7 +223,7 @@ export default function LandingPage() {
           onClick={() => setLang(l.code)}
           className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition-all ${
             lang === l.code
-              ? 'bg-blue-600 text-white'
+              ? 'bg-[#0E9E7A] text-white'
               : 'text-slate-500 hover:bg-slate-100'
           }`}
         >
@@ -232,17 +245,17 @@ export default function LandingPage() {
         </div>
 
           {/* Podsumowanie zamówienia */}
-          <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-6 text-sm">
-            <div className="font-semibold text-blue-800 mb-2">{t.yourOrder}</div>
+          <div className="bg-[#EDF6FF] border border-[#EDF6FF] rounded-2xl p-4 mb-6 text-sm">
+            <div className="font-semibold text-[#13274F] mb-2">{t.yourOrder}</div>
             <div className="flex justify-between text-slate-700">
               <span>{date} o {time} · {hours}h · {t.services[services.findIndex(sv=>sv.id===service)]}</span>
-              <span className="font-bold text-blue-700">{price} zł</span>
+              <span className="font-bold text-[#0E9E7A]">{price} zł</span>
             </div>
             <div className="text-slate-500 mt-1">{city}</div>
           </div>
 
           <div className="text-center mb-6">
-            <h1 className="text-5xl font-black text-blue-600 tracking-tight mb-1">blino</h1>
+            <div className="flex justify-center mb-1"><BlinoLogo /></div>
             <p className="text-slate-500 text-sm">{t.authTitle(authMode)}</p>
           </div>
 
@@ -250,13 +263,13 @@ export default function LandingPage() {
             <div className="flex gap-2 mb-6">
               <button
                 onClick={() => setAuthMode('register')}
-                className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors ${authMode==='register' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors ${authMode==='register' ? 'bg-[#0E9E7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
                 Nowe konto
               </button>
               <button
                 onClick={() => setAuthMode('login')}
-                className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors ${authMode==='login' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors ${authMode==='login' ? 'bg-[#0E9E7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
                 Mam już konto
               </button>
@@ -306,7 +319,7 @@ export default function LandingPage() {
       {/* NAV */}
       <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-sm border-b border-slate-100">
         <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
-          <span className="text-2xl font-black text-blue-600 tracking-tight">blino</span>
+          <BlinoLogo />
           <div className="flex items-center gap-4">
             <LangBar />
             <Link href="/login" className="text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors">
@@ -322,13 +335,13 @@ export default function LandingPage() {
 
           {/* Lewa — copy */}
           <div className="pt-4">
-            <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 text-sm font-medium px-4 py-1.5 rounded-full mb-6">
-              <span className="w-2 h-2 bg-blue-600 rounded-full" />
+            <div className="inline-flex items-center gap-2 bg-[#EDF6FF] text-[#13274F] text-sm font-medium px-4 py-1.5 rounded-full mb-6">
+              <span className="w-2 h-2 bg-[#0E9E7A] rounded-full" />
               {t.tagline}
             </div>
             <h1 className="text-5xl font-black text-slate-900 leading-tight tracking-tight mb-5">
               {t.headline1}<br />
-              <span className="text-blue-600">{t.headline2}</span>
+              <span className="text-[#0E9E7A]">{t.headline2}</span>
             </h1>
             <p className="text-lg text-slate-500 mb-8 leading-relaxed">
               {t.sub}<br />
@@ -362,7 +375,7 @@ export default function LandingPage() {
                     onClick={() => setService(s.id)}
                     className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
                       service === s.id
-                        ? 'border-blue-500 bg-blue-50 text-blue-700 ring-1 ring-blue-500'
+                        ? 'border-[#0E9E7A] bg-[#EDF6FF] text-[#13274F] ring-1 ring-[#0E9E7A]'
                         : 'border-slate-200 text-slate-700 hover:border-slate-300'
                     }`}
                   >
@@ -397,7 +410,7 @@ export default function LandingPage() {
             <div className="mb-5">
               <div className="flex justify-between items-center mb-2">
                 <label className="text-sm font-medium text-slate-700">{t.hoursLabel}</label>
-                <span className="text-sm font-bold text-blue-600">{price} zł</span>
+                <span className="text-sm font-bold text-[#0E9E7A]">{price} zł</span>
               </div>
               <div className="flex items-center gap-3">
                 <button
@@ -419,7 +432,7 @@ export default function LandingPage() {
                     key={h}
                     onClick={() => setHours(h)}
                     className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      hours === h ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      hours === h ? 'bg-[#0E9E7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >{h}h</button>
                 ))}
@@ -454,8 +467,8 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {(['📅','👤','✨'] as const).map((icon, i) => (
               <div key={i} className="text-center">
-                <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">{icon}</div>
-                <div className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">{t.stepLabel} {i+1}</div>
+                <div className="w-12 h-12 bg-[#EDF6FF] rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">{icon}</div>
+                <div className="text-xs font-bold text-[#0E9E7A] uppercase tracking-wider mb-1">{t.stepLabel} {i+1}</div>
                 <h3 className="font-bold text-slate-900 mb-1">{t.steps[i].t}</h3>
                 <p className="text-slate-500 text-sm">{t.steps[i].d}</p>
               </div>
@@ -467,7 +480,7 @@ export default function LandingPage() {
       {/* FOOTER */}
       <footer className="border-t border-slate-100 py-8">
         <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-400">
-          <span className="font-black text-blue-600 text-lg">blino</span>
+          <BlinoLogo />
           <div className="flex items-center gap-6">
             <Link href="/regulamin" className="hover:text-slate-600 transition-colors">Regulamin</Link>
             <Link href="/polityka-prywatnosci" className="hover:text-slate-600 transition-colors">Polityka prywatności</Link>
