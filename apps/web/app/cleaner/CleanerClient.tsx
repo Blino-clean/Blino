@@ -63,6 +63,73 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
   const [reportForm, setReportForm] = useState({ type:'other', description:'', booking_id:'' });
   const [reportSaving, setReportSaving] = useState(false);
 
+  // Oferty Uber-style
+  const [offers, setOffers] = useState<any[]>([]);
+  const [offerLoading, setOfferLoading] = useState<string|null>(null);
+  const [now2, setNow2] = useState(Date.now());
+
+  useEffect(() => {
+    // Sprawdź URL params (accept/reject kliknięte w emailu)
+    const params = new URLSearchParams(window.location.search);
+    const acceptId = params.get('accept');
+    const rejectId = params.get('reject');
+    if (acceptId || rejectId) {
+      supabase.from('booking_offers')
+        .select('id')
+        .eq('booking_id', (acceptId || rejectId)!)
+        .eq('cleaner_id', profile.id)
+        .eq('status', 'pending')
+        .single()
+        .then(({ data }) => {
+          if (data) handleOffer(data.id, acceptId ? 'accept' : 'reject');
+        });
+      window.history.replaceState({}, '', '/cleaner');
+    }
+
+    loadOffers();
+    const interval = setInterval(() => { loadOffers(); setNow2(Date.now()); }, 30000);
+    const tick = setInterval(() => setNow2(Date.now()), 1000);
+    return () => { clearInterval(interval); clearInterval(tick); };
+  }, []);
+
+  async function loadOffers() {
+    const { data } = await supabase
+      .from('booking_offers')
+      .select('id, booking_id, expires_at, bookings(service_type, scheduled_date, scheduled_time, duration_hours, address_snapshot)')
+      .eq('cleaner_id', profile.id)
+      .eq('status', 'pending')
+      .gt('expires_at', new Date().toISOString());
+    setOffers(data ?? []);
+  }
+
+  async function handleOffer(offerId: string, action: 'accept' | 'reject') {
+    setOfferLoading(offerId);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/accept-offer`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify({ offerId, action }),
+      });
+      if (res.ok) {
+        setOffers(o => o.filter(x => x.id !== offerId));
+        if (action === 'accept') window.location.reload();
+      }
+    } finally {
+      setOfferLoading(null);
+    }
+  }
+
+  function timeLeft(expiresAt: string): string {
+    const diff = new Date(expiresAt).getTime() - now2;
+    if (diff <= 0) return 'Wygasła';
+    const m = Math.floor(diff / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    return `${m}:${s.toString().padStart(2,'0')}`;
+  }
+
   const upcoming = bookings.filter(b => ['pending_payment','paid','assigned','confirmed','in_progress'].includes(b.status));
   const history = bookings.filter(b => ['completed','cancelled'].includes(b.status));
 
@@ -187,6 +254,56 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
       <div className="max-w-lg mx-auto px-4 py-5 space-y-4">
 
         {tab === 'bookings' && (<>
+
+          {/* ── Nowe oferty Uber-style ── */}
+          {offers.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"/>
+                <h2 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Nowe oferty ({offers.length})</h2>
+              </div>
+              {offers.map((offer: any) => {
+                const b = offer.bookings;
+                const addr = b?.address_snapshot ?? {};
+                const tl = timeLeft(offer.expires_at);
+                const expiring = new Date(offer.expires_at).getTime() - now2 < 5 * 60 * 1000;
+                return (
+                  <div key={offer.id} className={`rounded-2xl border-2 p-4 space-y-3 ${expiring ? 'border-red-400 bg-red-50' : 'border-blue-400 bg-blue-50'}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-800 text-base">{SERVICE_LABELS[b?.service_type] ?? b?.service_type}</p>
+                        <p className="text-sm text-slate-600">{b?.scheduled_date ? new Date(b.scheduled_date+'T00:00:00').toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'}) : ''} · {(b?.scheduled_time??'').substring(0,5)} · {b?.duration_hours}h</p>
+                      </div>
+                      <div className={`text-right shrink-0 font-bold text-lg tabular-nums ${expiring ? 'text-red-600' : 'text-blue-600'}`}>
+                        ⏱ {tl}
+                      </div>
+                    </div>
+                    {addr.city && (
+                      <div className="flex items-center gap-2 text-sm text-slate-700">
+                        <span>📍</span>
+                        <span>{addr.district ? `${addr.district}, ` : ''}{addr.city}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        onClick={() => handleOffer(offer.id, 'reject')}
+                        disabled={offerLoading === offer.id}
+                        className="py-3 rounded-xl text-sm font-bold border-2 border-red-400 text-red-600 bg-white hover:bg-red-50 disabled:opacity-50 transition-colors">
+                        {offerLoading === offer.id ? '...' : '❌ Rezygnuję'}
+                      </button>
+                      <button
+                        onClick={() => handleOffer(offer.id, 'accept')}
+                        disabled={offerLoading === offer.id}
+                        className="py-3 rounded-xl text-sm font-bold bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors">
+                        {offerLoading === offer.id ? '...' : '✅ Przyjmuję'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           <div className="flex gap-2">
             {[{id:'upcoming',label:`Nadchodzące${upcoming.length>0?` (${upcoming.length})`:''}`},{id:'history',label:'Historia'}].map(t=>(
               <button key={t.id} onClick={()=>setBookingTab(t.id as any)}

@@ -2,15 +2,16 @@
  * Supabase Edge Function: assign-cleaner
  * Runtime: Deno
  *
- * Algorytm przypisywania sprzątaczki do bookingu:
- * 1. Pobierz booking (data, godzina, czas trwania, miasto)
- * 2. Pobierz wszystkie aktywne sprzątaczki
- * 3. Odfiltruj te z konfliktem w grafiku (inna usługa tego samego dnia +/- czas trwania)
- * 4. Odfiltruj te z blokadą na ten dzień (urlop itp.)
- * 5. Odfiltruj te niedostępne w ten dzień tygodnia / o tej godzinie
- * 6. Jeśli jest preferowana sprzątaczka → weź ją (jeśli dostępna)
- * 7. Punktuj pozostałe: miasto +3, ocena +1 za każdy punkt, ostatnio przypisana -1
- * 8. Przypisz najlepszą → ustaw booking.cleaner_id + status = 'assigned'
+ * Model "Uber" — oferty do sprzątaczek z 30-minutowym timeoutem.
+ *
+ * Flow:
+ * 1. Pobierz booking + district klienta
+ * 2. Znajdź dostępne sprzątaczki (brak konfliktu grafiku, brak blokady)
+ * 3. Posortuj: priorytet → ta sama dzielnica → ocena
+ * 4. Utwórz ofertę (booking_offers) dla najlepszej sprzątaczki
+ * 5. Wyślij email z linkiem do akceptacji (expires_at = +30min)
+ * 6. Sprzątaczka akceptuje → booking.status = assigned, email do klienta
+ * 7. Sprzątaczka odrzuca lub timeout → wywołaj tę funkcję ponownie (next candidate)
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -20,18 +21,16 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? '';
+const APP_URL = Deno.env.get('APP_URL') ?? 'https://blino.pl';
+const FROM_EMAIL = 'powiadomienia@blino.pl';
+
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
     const { bookingId } = await req.json();
-    if (!bookingId) {
-      return new Response(JSON.stringify({ error: 'Missing bookingId' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    if (!bookingId) return new Response(JSON.stringify({ error: 'Missing bookingId' }), { status: 400, headers: corsHeaders });
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -39,63 +38,52 @@ Deno.serve(async (req: Request) => {
     );
 
     // ── 1. Pobierz booking ──────────────────────────────────────────────────
-    const { data: booking, error: bookingErr } = await supabase
+    const { data: booking, error: bErr } = await supabase
       .from('bookings')
       .select('id, status, scheduled_date, scheduled_time, duration_hours, address_snapshot, preferred_cleaner_id, cleaner_id')
       .eq('id', bookingId)
       .single();
 
-    if (bookingErr || !booking) {
-      console.error('[assign-cleaner] booking not found', bookingErr);
-      return new Response(JSON.stringify({ error: 'Booking not found' }), {
-        status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    if (bErr || !booking) return new Response(JSON.stringify({ error: 'Booking not found' }), { status: 404, headers: corsHeaders });
 
-    // Już przypisane — idempotentnie OK
-    if (booking.cleaner_id && booking.status !== 'paid') {
-      console.log(`[assign-cleaner] booking ${bookingId} already assigned`);
-      return new Response(JSON.stringify({ ok: true, already: true }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    if (['assigned', 'confirmed', 'in_progress', 'completed', 'cancelled'].includes(booking.status)) {
+      return new Response(JSON.stringify({ ok: true, skipped: true }), { headers: corsHeaders });
     }
 
     const bookingCity: string = (booking.address_snapshot?.city ?? '').toLowerCase().trim();
-    const scheduledDate: string = booking.scheduled_date;      // 'YYYY-MM-DD'
-    const scheduledTime: string = booking.scheduled_time;      // 'HH:MM'
+    const bookingDistrict: string = (booking.address_snapshot?.district ?? '').toLowerCase().trim();
+    const scheduledDate: string = booking.scheduled_date;
+    const scheduledTime: string = booking.scheduled_time;
     const durationHours: number = Number(booking.duration_hours);
 
-    // Oblicz dzień tygodnia (0=Niedziela .. 6=Sobota)
-    const dateObj = new Date(`${scheduledDate}T00:00:00`);
-    const dayOfWeek = dateObj.getDay(); // 0–6
-
-    // Godzina start i koniec jako minuty od północy
     const [startH, startM] = scheduledTime.split(':').map(Number);
     const startMinutes = startH * 60 + startM;
-    const endMinutes   = startMinutes + durationHours * 60;
+    const endMinutes = startMinutes + durationHours * 60;
+    const BUFFER = 30;
 
-    // ── 2. Pobierz aktywne sprzątaczki ─────────────────────────────────────
+    // ── 2. Sprzątaczki, które już dostały ofertę dla tego bookingu ─────────
+    const { data: existingOffers } = await supabase
+      .from('booking_offers')
+      .select('cleaner_id, status')
+      .eq('booking_id', bookingId);
+
+    const alreadyOffered = new Set((existingOffers ?? []).map((o: any) => o.cleaner_id));
+
+    // ── 3. Aktywne sprzątaczki ─────────────────────────────────────────────
     const { data: cleaners } = await supabase
       .from('profiles')
-      .select('id, full_name, city, avg_rating, last_assigned_at')
+      .select('id, full_name, cities, districts, bio, rating, is_active')
       .eq('role', 'cleaner')
       .eq('is_active', true);
 
     if (!cleaners?.length) {
-      console.warn('[assign-cleaner] no active cleaners found');
-      await supabase.from('bookings')
-        .update({ status: 'paid', notes: 'Brak dostępnych sprzątaczek — wymagane ręczne przypisanie' })
-        .eq('id', bookingId);
-      return new Response(JSON.stringify({ ok: false, reason: 'no_cleaners' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      console.warn('[assign-cleaner] no active cleaners');
+      return new Response(JSON.stringify({ ok: false, reason: 'no_cleaners' }), { headers: corsHeaders });
     }
 
     const cleanerIds = cleaners.map((c: any) => c.id);
 
-    // ── 3. Konflikty w grafiku ──────────────────────────────────────────────
-    // Sprzątaczka jest zajęta jeśli ma INNE przypisane/potwierdzone/w_toku booking tego samego dnia
-    // który nakłada się z naszym oknem czasowym
+    // ── 4. Konflikty grafiku ───────────────────────────────────────────────
     const { data: busyBookings } = await supabase
       .from('bookings')
       .select('cleaner_id, scheduled_time, duration_hours')
@@ -104,188 +92,126 @@ Deno.serve(async (req: Request) => {
       .in('cleaner_id', cleanerIds)
       .neq('id', bookingId);
 
-    const busyCleanerIds = new Set<string>();
+    const busyIds = new Set<string>();
     for (const b of busyBookings ?? []) {
       if (!b.cleaner_id) continue;
       const [bH, bM] = (b.scheduled_time as string).split(':').map(Number);
       const bStart = bH * 60 + bM;
-      const bEnd   = bStart + Number(b.duration_hours) * 60;
-      // Sprawdź nakładanie się okien (z 30-minutowym buforem na dojazd)
-      const BUFFER = 30;
-      if (startMinutes < bEnd + BUFFER && endMinutes > bStart - BUFFER) {
-        busyCleanerIds.add(b.cleaner_id);
-      }
+      const bEnd = bStart + Number(b.duration_hours) * 60;
+      if (startMinutes < bEnd + BUFFER && endMinutes > bStart - BUFFER) busyIds.add(b.cleaner_id);
     }
 
-    // ── 4. Blokady jednorazowe ──────────────────────────────────────────────
-    const { data: blockedRows } = await supabase
+    // ── 5. Blokady jednorazowe ─────────────────────────────────────────────
+    const { data: blocked } = await supabase
       .from('cleaner_unavailability')
       .select('cleaner_id')
       .eq('blocked_date', scheduledDate)
       .in('cleaner_id', cleanerIds);
+    const blockedIds = new Set((blocked ?? []).map((r: any) => r.cleaner_id));
 
-    const blockedCleanerIds = new Set<string>(
-      (blockedRows ?? []).map((r: any) => r.cleaner_id)
-    );
+    // ── 6. Filtruj i punktuj ───────────────────────────────────────────────
+    const candidates = cleaners
+      .filter((c: any) =>
+        !busyIds.has(c.id) &&
+        !blockedIds.has(c.id) &&
+        !alreadyOffered.has(c.id)
+      )
+      .map((c: any) => {
+        let score = 0;
+        const cDistricts: string[] = (c.districts ?? []).map((d: string) => d.toLowerCase());
+        const cCities: string[] = (c.cities ?? []).map((ci: string) => ci.toLowerCase());
 
-    // ── 5. Sprawdź dostępność tygodniową ───────────────────────────────────
-    const { data: availRows } = await supabase
-      .from('cleaner_availability')
-      .select('cleaner_id, start_time, end_time')
-      .eq('day_of_week', dayOfWeek)
-      .in('cleaner_id', cleanerIds);
+        // Priorytet 1: ta sama dzielnica
+        if (bookingDistrict && cDistricts.includes(bookingDistrict)) score += 10;
+        // Priorytet 2: to samo miasto
+        if (bookingCity && cCities.includes(bookingCity)) score += 5;
+        // Priorytet 3: ocena (0-5 → 0-5 pkt)
+        score += Number(c.rating ?? 5.0);
 
-    // Sprzątaczki które NIE mają wpisu dostępności na ten dzień tygodnia
-    // Jeśli tabela dostępności jest pusta (nie uzupełniona), zakładamy dostępność wszystkich
-    const availMap = new Map<string, { start: number; end: number }>();
-    for (const a of availRows ?? []) {
-      const [aH, aM] = (a.start_time as string).split(':').map(Number);
-      const [eH, eM] = (a.end_time   as string).split(':').map(Number);
-      availMap.set(a.cleaner_id, { start: aH * 60 + aM, end: eH * 60 + eM });
+        // Preferred cleaner bonus
+        if (booking.preferred_cleaner_id && c.id === booking.preferred_cleaner_id) score += 20;
+
+        return { ...c, score };
+      })
+      .sort((a: any, b: any) => b.score - a.score);
+
+    if (!candidates.length) {
+      console.warn('[assign-cleaner] no more candidates for', bookingId);
+      // Zostaw w paid z notatką dla admina
+      await supabase.from('bookings').update({
+        notes: 'Brak dostępnych sprzątaczek — wymagane ręczne przypisanie',
+      }).eq('id', bookingId);
+      return new Response(JSON.stringify({ ok: false, reason: 'no_candidates' }), { headers: corsHeaders });
     }
 
-    const unavailBySchedule = new Set<string>();
-    // Tylko jeśli tabela jest uzupełniona — sprawdzamy dostępność
-    if (availMap.size > 0) {
-      for (const c of cleaners) {
-        const avail = availMap.get(c.id);
-        if (!avail) {
-          // Brak wpisu na ten dzień = niedostępna
-          unavailBySchedule.add(c.id);
-        } else if (startMinutes < avail.start || endMinutes > avail.end) {
-          // Poza godzinami dostępności
-          unavailBySchedule.add(c.id);
-        }
-      }
+    const winner = candidates[0];
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+
+    // ── 7. Utwórz ofertę ──────────────────────────────────────────────────
+    const { error: offerErr } = await supabase.from('booking_offers').insert({
+      booking_id: bookingId,
+      cleaner_id: winner.id,
+      status: 'pending',
+      expires_at: expiresAt,
+    });
+    if (offerErr) {
+      console.error('[assign-cleaner] offer insert error:', offerErr);
+      return new Response(JSON.stringify({ error: offerErr.message }), { status: 500, headers: corsHeaders });
     }
 
-    // ── 6. Filtruj dostępnych ───────────────────────────────────────────────
-    const available = cleaners.filter((c: any) =>
-      !busyCleanerIds.has(c.id) &&
-      !blockedCleanerIds.has(c.id) &&
-      !unavailBySchedule.has(c.id)
-    );
+    console.log(`[assign-cleaner] offer created for ${winner.full_name} (score: ${winner.score})`);
 
-    if (!available.length) {
-      console.warn('[assign-cleaner] no available cleaners for', scheduledDate, scheduledTime);
-      await supabase.from('bookings')
-        .update({
-          status: 'paid',
-          notes: `Brak dostępnych sprzątaczek na ${scheduledDate} ${scheduledTime} — wymagane ręczne przypisanie`,
-        })
-        .eq('id', bookingId);
-      return new Response(JSON.stringify({ ok: false, reason: 'none_available' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    // ── 8. Email do sprzątaczki ───────────────────────────────────────────
+    // Pobierz email sprzątaczki z auth.users
+    const { data: { user: cleanerUser } } = await supabase.auth.admin.getUserById(winner.id);
+    const cleanerEmail = cleanerUser?.email;
+
+    if (cleanerEmail) {
+      const addr = booking.address_snapshot;
+      const dateStr = new Date(`${scheduledDate}T00:00:00`).toLocaleDateString('pl-PL', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      });
+      const acceptUrl = `${APP_URL}/cleaner?accept=${bookingId}`;
+      const rejectUrl = `${APP_URL}/cleaner?reject=${bookingId}`;
+
+      const html = `
+        <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
+          <h2 style="color:#2563eb">🧹 Nowe zlecenie dla Ciebie!</h2>
+          <p>Cześć <strong>${winner.full_name.split(' ')[0]}</strong>,</p>
+          <p>Masz nowe zlecenie do przyjęcia. Masz <strong>30 minut</strong> na odpowiedź.</p>
+          <div style="background:#f8fafc;border-radius:12px;padding:20px;margin:20px 0">
+            <p style="margin:4px 0"><strong>📅 Data:</strong> ${dateStr}</p>
+            <p style="margin:4px 0"><strong>🕐 Godzina:</strong> ${scheduledTime.substring(0, 5)}</p>
+            <p style="margin:4px 0"><strong>⏱ Czas trwania:</strong> ${durationHours}h</p>
+            <p style="margin:4px 0"><strong>📍 Dzielnica:</strong> ${addr?.district ?? '—'}, ${addr?.city ?? '—'}</p>
+          </div>
+          <div style="display:flex;gap:12px;margin:24px 0">
+            <a href="${acceptUrl}" style="background:#16a34a;color:white;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:16px">✅ Przyjmuję</a>
+            <a href="${rejectUrl}" style="background:#ef4444;color:white;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:16px">❌ Rezygnuję</a>
+          </div>
+          <p style="color:#64748b;font-size:13px">Oferta wygasa o ${new Date(expiresAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}. Jeśli nie odpowiesz, zlecenie trafi do innej sprzątaczki.</p>
+          <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
+          <p style="color:#94a3b8;font-size:12px">blino — <a href="https://blino.pl">blino.pl</a></p>
+        </div>`;
+
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: FROM_EMAIL,
+          to: cleanerEmail,
+          subject: `🧹 Nowe zlecenie ${dateStr} – odpowiedz do ${new Date(expiresAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`,
+          html,
+        }),
       });
     }
 
-    // ── 7. Preferowana sprzątaczka ─────────────────────────────────────────
-    if (booking.preferred_cleaner_id) {
-      const preferred = available.find((c: any) => c.id === booking.preferred_cleaner_id);
-      if (preferred) {
-        console.log(`[assign-cleaner] using preferred cleaner: ${preferred.full_name}`);
-        await assignCleaner(supabase, bookingId, preferred.id);
-        fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-sms`, {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}` },
-          body: JSON.stringify({ bookingId, event: 'assigned' }),
-        }).catch(() => {});
-        return new Response(JSON.stringify({ ok: true, cleanerId: preferred.id, reason: 'preferred' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      // Preferowana niedostępna — kontynuuj z algorytmem
-      console.log(`[assign-cleaner] preferred cleaner unavailable, using algorithm`);
-    }
-
-    // ── 8. Scoring ─────────────────────────────────────────────────────────
-    // Punkty:
-    //   +3 → to samo miasto co klient
-    //   +0..+5 → średnia ocena (avg_rating 0–5 → 0–5 pkt)
-    //   -1 → przypisana w ciągu ostatnich 24h (wyrównanie obciążenia)
-    //   +0 → jeśli nigdy nie była przypisana (nowa sprzątaczka → priorytet)
-
-    const now = Date.now();
-    const scored = available.map((c: any) => {
-      let score = 0;
-
-      // Miasto
-      if ((c.city ?? '').toLowerCase().trim() === bookingCity) score += 3;
-
-      // Ocena
-      if (c.avg_rating != null) score += Number(c.avg_rating);
-
-      // Ostatnie przypisanie
-      if (c.last_assigned_at) {
-        const lastMs = new Date(c.last_assigned_at).getTime();
-        const hoursSince = (now - lastMs) / 1000 / 3600;
-        if (hoursSince < 24) score -= 1;    // przypisana ostatnio — lekka kara
-        if (hoursSince > 7 * 24) score += 1; // dawno nie miała — mały bonus
-      } else {
-        score += 2; // Nowa sprzątaczka — bonus na start
-      }
-
-      return { ...c, score };
+    return new Response(JSON.stringify({ ok: true, cleanerId: winner.id, cleanerName: winner.full_name, expiresAt }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
-
-    // Sortuj: najwyższy score, remis → sortuj po nazwie (deterministyczne)
-    scored.sort((a: any, b: any) =>
-      b.score !== a.score
-        ? b.score - a.score
-        : (a.full_name ?? '').localeCompare(b.full_name ?? '')
-    );
-
-    const winner = scored[0];
-    console.log(`[assign-cleaner] winner: ${winner.full_name} (score: ${winner.score})`);
-    console.log(`[assign-cleaner] all candidates:`, scored.map((c: any) => `${c.full_name}=${c.score}`).join(', '));
-
-    await assignCleaner(supabase, bookingId, winner.id);
-
-    // Wyślij SMS do klienta i sprzątaczki (non-blocking)
-    fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-sms`, {
-      method:  'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization:  `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
-      },
-      body: JSON.stringify({ bookingId, event: 'assigned' }),
-    }).catch(err => console.warn('[assign-cleaner] send-sms failed:', err));
-
-    return new Response(
-      JSON.stringify({ ok: true, cleanerId: winner.id, cleanerName: winner.full_name, score: winner.score }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
 
   } catch (err) {
-    console.error('[assign-cleaner] unexpected error:', err);
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error('[assign-cleaner] error:', err);
+    return new Response(JSON.stringify({ error: String(err) }), { status: 500, headers: corsHeaders });
   }
 });
-
-// ── Helper ──────────────────────────────────────────────────────────────────
-
-async function assignCleaner(supabase: any, bookingId: string, cleanerId: string) {
-  const { error } = await supabase
-    .from('bookings')
-    .update({
-      cleaner_id:        cleanerId,
-      status:            'assigned',
-      assigned_at:       new Date().toISOString(),
-    })
-    .eq('id', bookingId);
-
-  if (error) {
-    console.error('[assign-cleaner] failed to assign:', error);
-    throw error;
-  }
-
-  // Zaktualizuj last_assigned_at na profilu sprzątaczki
-  await supabase
-    .from('profiles')
-    .update({ last_assigned_at: new Date().toISOString() })
-    .eq('id', cleanerId);
-
-  console.log(`[assign-cleaner] assigned cleaner ${cleanerId} to booking ${bookingId}`);
-}
