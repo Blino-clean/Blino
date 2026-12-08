@@ -14,6 +14,126 @@ const MIN_DATE = () => {
 
 type BookStep = 'form' | 'auth' | 'done';
 
+const T = {
+  pl: {
+    tagline: 'Katowice i okolice',
+    headline1: 'Czyste mieszkanie',
+    headline2: 'bez stresu.',
+    sub: 'Sprawdzone sprzątaczki, elastyczne terminy.',
+    login: 'Zaloguj się',
+    orderTitle: 'Zamów sprzątanie',
+    serviceLabel: 'Rodzaj sprzątania',
+    services: ['Standardowe','Gruntowne','Airbnb','Przeprowadzka'],
+    dateLabel: 'Data',
+    timeLabel: 'Godzina',
+    timePlaceholder: 'Wybierz',
+    hoursLabel: 'Liczba godzin',
+    cityLabel: 'Miasto / dzielnica',
+    cityPlaceholder: 'np. Katowice, Śródmieście',
+    cta: (p: number) => `Zamów za ${p} zł →`,
+    note: 'Płatność po potwierdzeniu · Bezpieczne Przelewy24',
+    how: 'Jak to działa?',
+    steps: [
+      { t: 'Wybierz termin', d: 'Podaj datę, godzinę i ile godzin potrzebujesz.' },
+      { t: 'Utwórz konto', d: 'Rejestracja w 30 sekund. Możesz wybrać konkretną sprzątaczkę.' },
+      { t: 'Gotowe!', d: 'Sprzątaczka przyjedzie punktualnie. Oceń pracę po zakończeniu.' },
+    ],
+    stepLabel: 'Krok',
+    err: 'Uzupełnij datę, godzinę i miasto.',
+    authTitle: (m: string) => `Ostatni krok — ${m === 'register' ? 'utwórz konto' : 'zaloguj się'}`,
+    yourOrder: 'Twoje zamówienie',
+    newAccount: 'Nowe konto',
+    haveAccount: 'Mam już konto',
+    nameLabel: 'Imię i nazwisko',
+    namePlaceholder: 'Anna Kowalska',
+    emailLabel: 'E-mail',
+    emailPlaceholder: 'anna@kowalska.pl',
+    passLabel: 'Hasło',
+    authCta: (m: string) => m === 'register' ? 'Utwórz konto i zamów →' : 'Zaloguj się i zamów →',
+    loading: 'Chwila...',
+    back: '← Wróć',
+    proof: ['4.9/5 średnia ocen sprzątaczek','Weryfikowane specjalistki','Bezpieczna płatność online (Przelewy24)'],
+  },
+  en: {
+    tagline: 'Katowice & surroundings',
+    headline1: 'Clean home,',
+    headline2: 'zero stress.',
+    sub: 'Vetted cleaners, flexible scheduling.',
+    login: 'Log in',
+    orderTitle: 'Book cleaning',
+    serviceLabel: 'Service type',
+    services: ['Standard','Deep clean','Airbnb','Move-out'],
+    dateLabel: 'Date',
+    timeLabel: 'Time',
+    timePlaceholder: 'Pick time',
+    hoursLabel: 'Hours',
+    cityLabel: 'City / district',
+    cityPlaceholder: 'e.g. Katowice, Centre',
+    cta: (p: number) => `Book for ${p} zł →`,
+    note: 'Payment on confirmation · Secure Przelewy24',
+    how: 'How it works',
+    steps: [
+      { t: 'Pick a slot', d: 'Choose date, time and how many hours you need.' },
+      { t: 'Create account', d: 'Sign up in 30 seconds. Pick your preferred cleaner.' },
+      { t: 'Done!', d: 'Your cleaner arrives on time. Rate the job after.' },
+    ],
+    stepLabel: 'Step',
+    err: 'Please fill in date, time and city.',
+    authTitle: (m: string) => `Last step — ${m === 'register' ? 'create account' : 'log in'}`,
+    yourOrder: 'Your order',
+    newAccount: 'New account',
+    haveAccount: 'I have an account',
+    nameLabel: 'Full name',
+    namePlaceholder: 'Jane Smith',
+    emailLabel: 'E-mail',
+    emailPlaceholder: 'jane@example.com',
+    passLabel: 'Password',
+    authCta: (m: string) => m === 'register' ? 'Create account & book →' : 'Log in & book →',
+    loading: 'Just a sec...',
+    back: '← Back',
+    proof: ['4.9/5 average cleaner rating','Verified professionals','Secure online payment (Przelewy24)'],
+  },
+  ua: {
+    tagline: 'Катовіце та околиці',
+    headline1: 'Чиста квартира',
+    headline2: 'без зайвого клопоту.',
+    sub: 'Перевірені прибиральниці, зручний графік.',
+    login: 'Увійти',
+    orderTitle: 'Замовити прибирання',
+    serviceLabel: 'Тип прибирання',
+    services: ['Стандартне','Генеральне','Airbnb','Після переїзду'],
+    dateLabel: 'Дата',
+    timeLabel: 'Час',
+    timePlaceholder: 'Оберіть',
+    hoursLabel: 'Кількість годин',
+    cityLabel: 'Місто / район',
+    cityPlaceholder: 'напр. Катовіце, центр',
+    cta: (p: number) => `Замовити за ${p} zł →`,
+    note: 'Оплата після підтвердження · Безпечно через Przelewy24',
+    how: 'Як це працює?',
+    steps: [
+      { t: 'Оберіть термін', d: 'Вкажіть дату, час і скільки годин потрібно.' },
+      { t: 'Створіть акаунт', d: 'Реєстрація за 30 секунд. Можна обрати конкретну прибиральницю.' },
+      { t: 'Готово!', d: 'Прибиральниця приїде вчасно. Оцініть роботу після завершення.' },
+    ],
+    stepLabel: 'Крок',
+    err: 'Заповніть дату, час і місто.',
+    authTitle: (m: string) => `Останній крок — ${m === 'register' ? 'створіть акаунт' : 'увійдіть'}`,
+    yourOrder: 'Ваше замовлення',
+    newAccount: 'Новий акаунт',
+    haveAccount: 'У мене є акаунт',
+    nameLabel: "Ім'я та прізвище",
+    namePlaceholder: 'Олена Іваненко',
+    emailLabel: 'E-mail',
+    emailPlaceholder: 'olena@example.com',
+    passLabel: 'Пароль',
+    authCta: (m: string) => m === 'register' ? 'Створити акаунт і замовити →' : 'Увійти і замовити →',
+    loading: 'Зачекайте...',
+    back: '← Назад',
+    proof: ['4.9/5 середня оцінка прибиральниць','Перевірені фахівці','Безпечна оплата онлайн (Przelewy24)'],
+  },
+} as const;
+
 export default function LandingPage() {
   const router = useRouter();
   const supabase = getSupabaseClient();
@@ -33,6 +153,7 @@ export default function LandingPage() {
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lang, setLang] = useState<'pl'|'en'|'ua'>('pl');
 
   const price = hours * RATE;
 
@@ -46,7 +167,7 @@ export default function LandingPage() {
   const timeSlots = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 
   function handleBook() {
-    if (!date || !time || !city) { setError('Uzupełnij datę, godzinę i miasto.'); return; }
+    if (!date || !time || !city) { setError(T[lang].err); return; }
     setError('');
     setBookStep('auth');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -75,19 +196,46 @@ export default function LandingPage() {
     router.push('/booking/new');
   }
 
+  const t = T[lang];
+  const LANGS: { code: 'pl'|'en'|'ua'; label: string; flag: string }[] = [
+    { code: 'pl', label: 'PL', flag: '🇵🇱' },
+    { code: 'en', label: 'EN', flag: '🇬🇧' },
+    { code: 'ua', label: 'UA', flag: '🇺🇦' },
+  ];
+  const LangBar = () => (
+    <div className="flex items-center gap-1">
+      {LANGS.map(l => (
+        <button
+          key={l.code}
+          onClick={() => setLang(l.code)}
+          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition-all ${
+            lang === l.code
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-500 hover:bg-slate-100'
+          }`}
+        >
+          <span>{l.flag}</span> {l.label}
+        </button>
+      ))}
+    </div>
+  );
+
   if (bookStep === 'auth') {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-md">
-          <button onClick={() => setBookStep('form')} className="text-sm text-slate-500 hover:text-slate-700 mb-6 flex items-center gap-1">
-            ← Wróć
+          <div className="flex justify-between items-center mb-6">
+          <button onClick={() => setBookStep('form')} className="text-sm text-slate-500 hover:text-slate-700 flex items-center gap-1">
+            {t.back}
           </button>
+          <LangBar />
+        </div>
 
           {/* Podsumowanie zamówienia */}
           <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-6 text-sm">
-            <div className="font-semibold text-blue-800 mb-2">Twoje zamówienie</div>
+            <div className="font-semibold text-blue-800 mb-2">{t.yourOrder}</div>
             <div className="flex justify-between text-slate-700">
-              <span>{date} o {time} · {hours}h · {services.find(s=>s.id===service)?.label}</span>
+              <span>{date} o {time} · {hours}h · {t.services[services.findIndex(sv=>sv.id===service)]}</span>
               <span className="font-bold text-blue-700">{price} zł</span>
             </div>
             <div className="text-slate-500 mt-1">{city}</div>
@@ -95,7 +243,7 @@ export default function LandingPage() {
 
           <div className="text-center mb-6">
             <h1 className="text-5xl font-black text-blue-600 tracking-tight mb-1">blino</h1>
-            <p className="text-slate-500 text-sm">Ostatni krok — {authMode === 'register' ? 'utwórz konto' : 'zaloguj się'}</p>
+            <p className="text-slate-500 text-sm">{t.authTitle(authMode)}</p>
           </div>
 
           <div className="card p-7">
@@ -119,24 +267,24 @@ export default function LandingPage() {
             <form onSubmit={handleAuth} className="space-y-4">
               {authMode === 'register' && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Imię i nazwisko</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.nameLabel}</label>
                   <input
                     type="text" value={name} onChange={e => setName(e.target.value)}
-                    placeholder="Anna Kowalska" required className="input-field"
+                    placeholder={t.namePlaceholder} required className="input-field"
                     autoComplete="name"
                   />
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">E-mail</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.emailLabel}</label>
                 <input
                   type="email" value={email} onChange={e => setEmail(e.target.value)}
-                  placeholder="anna@kowalska.pl" required className="input-field"
+                  placeholder={t.emailPlaceholder} required className="input-field"
                   autoComplete="email"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Hasło</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.passLabel}</label>
                 <input
                   type="password" value={password} onChange={e => setPassword(e.target.value)}
                   placeholder="••••••••" required minLength={6} className="input-field"
@@ -144,7 +292,7 @@ export default function LandingPage() {
                 />
               </div>
               <button type="submit" disabled={loading} className="btn-primary mt-2">
-                {loading ? 'Chwila...' : authMode === 'register' ? 'Utwórz konto i zamów →' : 'Zaloguj się i zamów →'}
+                {loading ? t.loading : t.authCta(authMode)}
               </button>
             </form>
           </div>
@@ -159,9 +307,12 @@ export default function LandingPage() {
       <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-sm border-b border-slate-100">
         <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
           <span className="text-2xl font-black text-blue-600 tracking-tight">blino</span>
-          <Link href="/login" className="text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors">
-            Zaloguj się
-          </Link>
+          <div className="flex items-center gap-4">
+            <LangBar />
+            <Link href="/login" className="text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors">
+              {t.login}
+            </Link>
+          </div>
         </div>
       </nav>
 
@@ -173,27 +324,23 @@ export default function LandingPage() {
           <div className="pt-4">
             <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 text-sm font-medium px-4 py-1.5 rounded-full mb-6">
               <span className="w-2 h-2 bg-blue-600 rounded-full" />
-              Katowice i okolice
+              {t.tagline}
             </div>
             <h1 className="text-5xl font-black text-slate-900 leading-tight tracking-tight mb-5">
-              Czyste mieszkanie<br />
-              <span className="text-blue-600">bez stresu.</span>
+              {t.headline1}<br />
+              <span className="text-blue-600">{t.headline2}</span>
             </h1>
             <p className="text-lg text-slate-500 mb-8 leading-relaxed">
-              Sprawdzone sprzątaczki, elastyczne terminy.<br />
+              {t.sub}<br />
               <strong className="text-slate-700">110 zł/h</strong> · bez ukrytych kosztów.
             </p>
 
             {/* Social proof */}
             <div className="flex flex-col gap-3">
-              {[
-                { icon: '⭐', text: '4.9/5 średnia ocen sprzątaczek' },
-                { icon: '✅', text: 'Weryfikowane specjalistki' },
-                { icon: '🔒', text: 'Bezpieczna płatność online (Przelewy24)' },
-              ].map(item => (
-                <div key={item.text} className="flex items-center gap-3 text-sm text-slate-600">
-                  <span className="text-lg">{item.icon}</span>
-                  {item.text}
+              {(['⭐','✅','🔒'] as const).map((icon, i) => (
+                <div key={i} className="flex items-center gap-3 text-sm text-slate-600">
+                  <span className="text-lg">{icon}</span>
+                  {t.proof[i]}
                 </div>
               ))}
             </div>
@@ -201,13 +348,13 @@ export default function LandingPage() {
 
           {/* Prawa — FORMULARZ */}
           <div className="card p-7 shadow-xl shadow-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-5">Zamów sprzątanie</h2>
+            <h2 className="text-lg font-bold text-slate-900 mb-5">{t.orderTitle}</h2>
 
             {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">{error}</div>}
 
             {/* Typ sprzątania */}
             <div className="mb-5">
-              <label className="block text-sm font-medium text-slate-700 mb-2">Rodzaj sprzątania</label>
+              <label className="block text-sm font-medium text-slate-700 mb-2">{t.serviceLabel}</label>
               <div className="grid grid-cols-2 gap-2">
                 {services.map(s => (
                   <button
@@ -219,7 +366,7 @@ export default function LandingPage() {
                         : 'border-slate-200 text-slate-700 hover:border-slate-300'
                     }`}
                   >
-                    <span>{s.emoji}</span> {s.label}
+                    <span>{s.emoji}</span> {t.services[services.findIndex(sv=>sv.id===s.id)]}
                   </button>
                 ))}
               </div>
@@ -228,7 +375,7 @@ export default function LandingPage() {
             {/* Data i godzina */}
             <div className="grid grid-cols-2 gap-3 mb-5">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Data</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.dateLabel}</label>
                 <input
                   type="date"
                   value={date}
@@ -238,9 +385,9 @@ export default function LandingPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Godzina</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.timeLabel}</label>
                 <select value={time} onChange={e => setTime(e.target.value)} className="input-field">
-                  <option value="">Wybierz</option>
+                  <option value="">{t.timePlaceholder}</option>
                   {timeSlots.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
@@ -249,7 +396,7 @@ export default function LandingPage() {
             {/* Liczba godzin */}
             <div className="mb-5">
               <div className="flex justify-between items-center mb-2">
-                <label className="text-sm font-medium text-slate-700">Liczba godzin</label>
+                <label className="text-sm font-medium text-slate-700">{t.hoursLabel}</label>
                 <span className="text-sm font-bold text-blue-600">{price} zł</span>
               </div>
               <div className="flex items-center gap-3">
@@ -281,21 +428,21 @@ export default function LandingPage() {
 
             {/* Miasto */}
             <div className="mb-6">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Miasto / dzielnica</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.cityLabel}</label>
               <input
                 type="text"
                 value={city}
                 onChange={e => setCity(e.target.value)}
-                placeholder="np. Katowice, Śródmieście"
+                placeholder={t.cityPlaceholder}
                 className="input-field"
               />
             </div>
 
             {/* CTA */}
             <button onClick={handleBook} className="btn-primary text-base">
-              Zamów za {price} zł →
+              {t.cta(price)}
             </button>
-            <p className="text-center text-xs text-slate-400 mt-3">Płatność po potwierdzeniu · Bezpieczne Przelewy24</p>
+            <p className="text-center text-xs text-slate-400 mt-3">{t.note}</p>
           </div>
         </div>
       </section>
@@ -303,18 +450,14 @@ export default function LandingPage() {
       {/* JAK TO DZIAŁA — skrócona wersja */}
       <section className="bg-slate-50 py-16">
         <div className="max-w-4xl mx-auto px-6">
-          <h2 className="text-2xl font-black text-slate-900 text-center mb-10">Jak to działa?</h2>
+          <h2 className="text-2xl font-black text-slate-900 text-center mb-10">{t.how}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {[
-              { n: '1', icon: '📅', t: 'Wybierz termin', d: 'Podaj datę, godzinę i ile godzin potrzebujesz.' },
-              { n: '2', icon: '👤', t: 'Utwórz konto', d: 'Rejestracja w 30 sekund. Możesz wybrać konkretną sprzątaczkę.' },
-              { n: '3', icon: '✨', t: 'Gotowe!', d: 'Sprzątaczka przyjedzie punktualnie. Oceń pracę po zakończeniu.' },
-            ].map(s => (
-              <div key={s.n} className="text-center">
-                <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">{s.icon}</div>
-                <div className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">Krok {s.n}</div>
-                <h3 className="font-bold text-slate-900 mb-1">{s.t}</h3>
-                <p className="text-slate-500 text-sm">{s.d}</p>
+            {(['📅','👤','✨'] as const).map((icon, i) => (
+              <div key={i} className="text-center">
+                <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">{icon}</div>
+                <div className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">{t.stepLabel} {i+1}</div>
+                <h3 className="font-bold text-slate-900 mb-1">{t.steps[i].t}</h3>
+                <p className="text-slate-500 text-sm">{t.steps[i].d}</p>
               </div>
             ))}
           </div>
