@@ -199,7 +199,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
                       <div className="flex items-center gap-2">
                         <Stars score={r.score} />
                         <span className="text-xs font-semibold text-slate-700">
-                          {r.client?.full_name ?? 'Klient'}
+                          {(r.client as any)?.full_name ?? 'Klient'}
                         </span>
                       </div>
                       {r.booking && (
