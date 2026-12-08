@@ -2,6 +2,7 @@
 import { createSupabaseServer, getUser } from '../../../lib/supabase-server';
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 const SERVICE_LABELS: Record<string, string> = {
   standard: '🧹 Standardowe',
@@ -89,7 +90,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
           <div className="flex items-start gap-4">
             <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-100 to-green-100 flex items-center justify-center text-3xl font-bold text-blue-600 flex-shrink-0 overflow-hidden">
               {cleaner.avatar_url
-                ? <img src={cleaner.avatar_url} alt={cleaner.full_name} className="w-full h-full object-cover" />
+                ? <Image src={cleaner.avatar_url} alt={cleaner.full_name} fill className="object-cover" sizes="96px" />
                 : cleaner.full_name?.[0]?.toUpperCase()
               }
             </div>

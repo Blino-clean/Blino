@@ -5,6 +5,7 @@ import { useLang } from '../../../lib/useLang';
 import { LangSwitcher } from '../../../components/LangSwitcher';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
+import Image from 'next/image';
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 const RATE = 65;
@@ -85,6 +86,21 @@ function NewBookingPage() {
   }
 
   useEffect(() => {
+    // Wczytaj dane z landing page
+    try {
+      const pending = sessionStorage.getItem('pending_booking');
+      if (pending) {
+        const p = JSON.parse(pending);
+        if (p.date) setDate(p.date);
+        if (p.time) setTime(p.time);
+        if (p.hours) setHours(Number(p.hours));
+        if (p.service) setService(p.service);
+        if (p.city) setDistrict(p.city);
+        sessionStorage.removeItem('pending_booking');
+        setStep('datetime');
+      }
+    } catch {}
+
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.push('/login'); return; }
       const { data: addrs } = await supabase
@@ -409,7 +425,7 @@ function NewBookingPage() {
                     <div className="flex items-start gap-4">
                       <div className="w-14 h-14 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold text-slate-600 flex-shrink-0 overflow-hidden">
                         {cl.avatar_url
-                          ? <img src={cl.avatar_url} alt={cl.full_name} className="w-full h-full object-cover" />
+                          ? <Image src={cl.avatar_url} alt={cl.full_name} fill className="object-cover" sizes="40px" />
                           : cl.full_name?.[0]?.toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">

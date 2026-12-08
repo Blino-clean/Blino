@@ -2,6 +2,7 @@
 import { createSupabaseServer, getUser } from '../../lib/supabase-server';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default async function CleanersPage() {
   const { user, profile } = await getUser();
@@ -80,7 +81,7 @@ export default async function CleanersPage() {
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-100 to-green-100 flex items-center justify-center text-2xl font-bold text-blue-600 flex-shrink-0 overflow-hidden">
                     {c.avatar_url
-                      ? <img src={c.avatar_url} alt={c.full_name} className="w-full h-full object-cover" />
+                      ? <Image src={c.avatar_url} alt={c.full_name} fill className="object-cover" sizes="48px" />
                       : c.full_name?.[0]?.toUpperCase()
                     }
                   </div>
