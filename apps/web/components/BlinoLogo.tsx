@@ -29,7 +29,7 @@ export function BlinoLogo({ light = false, size = 'md' }: BlinoLogoProps) {
         fontSize="30" fontWeight="600" letterSpacing="-0.5"
         fill={light ? '#FFFFFF' : '#13274F'}
       >
-        blino
+        Blino
       </text>
     </svg>
   );
