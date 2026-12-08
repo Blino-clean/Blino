@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { redirect } from 'next/navigation';
 import { createSupabaseServer, getUser } from '../../lib/supabase-server';
 import JobsClient from './JobsClient';

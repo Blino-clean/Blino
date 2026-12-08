@@ -1,22 +1,35 @@
-// @ts-nocheck
 export const dynamic = 'force-dynamic';
 /**
  * POST /api/payment/confirm
  * Klient klika "Potwierdzam płatność" na stronie /pay/[token].
- * 1. Waliduje token (istnieje, nie wygasł, nie użyty)
- * 2. Oznacza token jako użyty
- * 3. Ustawia booking.status = 'paid'
- * 4. Triggeruje assign-cleaner Edge Function
+ * 1. Rate limit: 10 req/min per IP
+ * 2. Waliduje token (istnieje, nie wygasł, nie użyty)
+ * 3. Oznacza token jako użyty
+ * 4. Ustawia booking.status = 'paid'
+ * 5. Triggeruje assign-cleaner Edge Function
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { paymentConfirmRatelimit, getIp, tooManyRequests } from '../../../../lib/ratelimit';
 
-export async function POST(req: NextRequest) {
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  // Rate limit
+  const { success } = await paymentConfirmRatelimit.limit(getIp(req));
+  if (!success) return tooManyRequests();
+
   const supabaseAdmin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
-  const { token } = await req.json();
+
+  let token: string | undefined;
+  try {
+    const body = await req.json() as { token?: string };
+    token = body.token;
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
   if (!token) return NextResponse.json({ error: 'Missing token' }, { status: 400 });
 
   // Pobierz token
@@ -80,6 +93,5 @@ export async function POST(req: NextRequest) {
   }
 
   console.log(`[payment/confirm] booking ${booking.id} paid via internal token`);
-
   return NextResponse.json({ ok: true, bookingId: booking.id });
 }

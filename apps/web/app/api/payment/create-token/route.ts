@@ -1,4 +1,3 @@
-// @ts-nocheck
 export const dynamic = 'force-dynamic';
 /**
  * POST /api/payment/create-token

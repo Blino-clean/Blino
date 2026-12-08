@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 /**
  * /booking/pay/[id]

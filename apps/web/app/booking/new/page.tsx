@@ -1,5 +1,4 @@
 'use client';
-// @ts-nocheck
 import { useState, useEffect, Suspense } from 'react';
 import { useLang } from '../../../lib/useLang';
 import { LangSwitcher } from '../../../components/LangSwitcher';

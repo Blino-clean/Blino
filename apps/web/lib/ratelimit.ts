@@ -1,6 +1,9 @@
 /**
  * Rate limiting helper using Upstash Redis + @upstash/ratelimit
- * Limits: payment/create → 5 req/min per IP, email → 10 req/min per IP
+ * Limits:
+ *   payment/create   → 5 req/min per IP
+ *   payment/confirm  → 10 req/min per IP
+ *   email            → 10 req/min per IP
  */
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
@@ -15,6 +18,12 @@ export const paymentRatelimit = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(5, '1 m'),
   prefix: 'rl:payment',
+});
+
+export const paymentConfirmRatelimit = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(10, '1 m'),
+  prefix: 'rl:payment-confirm',
 });
 
 export const emailRatelimit = new Ratelimit({
