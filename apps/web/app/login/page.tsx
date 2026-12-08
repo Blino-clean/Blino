@@ -2,6 +2,7 @@
 export const dynamic = 'force-dynamic';
 import { useState } from 'react';
 import Link from 'next/link';
+import { BlinoLogo } from '../../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
@@ -41,7 +42,7 @@ export default function LoginPage() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             Wróć na stronę główną
           </Link>
-          <div className="font-black text-[#13274F] text-3xl tracking-tight mb-1">Blino</div>
+          <div className="flex justify-center mb-2"><BlinoLogo size="lg" /></div>
           <p className="text-slate-500 mt-1 text-sm">{t('login_subtitle')}</p>
           <div className="mt-3 flex justify-center">
             <LangSwitcher />

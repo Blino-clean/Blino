@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { BlinoLogo } from '../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../lib/supabase-client';
 
@@ -467,7 +468,7 @@ export default function LandingPage() {
           </div>
 
           <div className="text-center mb-6">
-            <div className="flex justify-center mb-1"><span className="font-black text-[#13274F] text-xl tracking-tight">Blino</span></div>
+            <div className="flex justify-center mb-1"><BlinoLogo size="sm" /></div>
             <p className="text-slate-500 text-sm">{t.authTitle(authMode)}</p>
           </div>
 
@@ -531,7 +532,7 @@ export default function LandingPage() {
       {/* NAV */}
       <nav className="sticky top-0 z-50 bg-[#13274F] border-b border-[#0d1f3c]">
         <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
-          <span className="font-black text-white text-xl tracking-tight">Blino</span>
+          <BlinoLogo light size="sm" />
           <div className="flex items-center gap-4">
             <LangBar />
             <a href="tel:+48000000000" className="hidden sm:flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors">
@@ -877,7 +878,7 @@ export default function LandingPage() {
       {/* FOOTER */}
       <footer className="border-t border-slate-100 py-8 pb-28 lg:pb-8">
         <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-400">
-          <span className="font-black text-[#13274F] text-xl tracking-tight">Blino</span>
+          <BlinoLogo size="sm" />
           <div className="flex items-center gap-6">
             <Link href="/regulamin" className="hover:text-slate-600 transition-colors">Regulamin</Link>
             <Link href="/polityka-prywatnosci" className="hover:text-slate-600 transition-colors">Polityka prywatności</Link>
