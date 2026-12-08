@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'blino — profesjonalne sprzątanie',
+  title: 'Blino — profesjonalne sprzątanie',
   description: 'Zamów sprzątanie online. Sprawdzone sprzątaczki, elastyczne terminy.',
   themeColor: '#13274F',
   icons: {
