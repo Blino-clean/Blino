@@ -41,7 +41,7 @@ const T = {
     steps: [
       { t: 'Wybierz termin', d: 'Podaj datę, godzinę i ile godzin potrzebujesz.' },
       { t: 'Utwórz konto', d: 'Rejestracja w 30 sekund. Możesz wybrać konkretną osobę ze zespołu.' },
-      { t: 'Gotowe!', d: 'Sprzątaczka przyjedzie punktualnie. Oceń pracę po zakończeniu.' },
+      { t: 'Gotowe!', d: 'Zespół przyjedzie punktualnie. Oceń usługę po zakończeniu.' },
     ],
     stepLabel: 'Krok',
     err: 'Uzupełnij datę, godzinę i miasto.',
@@ -173,7 +173,7 @@ const T = {
     steps: [
       { t: 'Выберите время', d: 'Укажите дату, время и сколько часов нужно.' },
       { t: 'Создайте аккаунт', d: 'Регистрация за 30 секунд. Можно выбрать конкретного специалиста.' },
-      { t: 'Готово!', d: 'Уборщица приедет вовремя. Оцените работу после завершения.' },
+      { t: 'Готово!', d: 'Специалист приедет вовремя. Оцените работу после завершения.' },
     ],
     stepLabel: 'Шаг',
     err: 'Заполните дату, время и город.',
