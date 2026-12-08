@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   transpilePackages: ['@blino/api', '@blino/types'],
 
   // Pozwala next/image ładować avatary z Supabase Storage

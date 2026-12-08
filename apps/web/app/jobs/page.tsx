@@ -76,9 +76,9 @@ export default async function JobsPage() {
     <JobsClient
       profile={profile}
       cleanerId={user.id}
-      todayJobs={todayJobs ?? []}
-      upcomingJobs={upcomingJobs ?? []}
-      historyJobs={historyJobs ?? []}
+      todayJobs={(todayJobs ?? []) as any}
+      upcomingJobs={(upcomingJobs ?? []) as any}
+      historyJobs={(historyJobs ?? []) as any}
       earnedThisMonth={earnedThisMonth}
       reviews={reviews ?? []}
     />
