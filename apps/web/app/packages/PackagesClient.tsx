@@ -151,8 +151,8 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
               const isBest = i === 2;
               return (
                 <div key={pkg.id} className={`bg-white rounded-2xl border-2 p-5 relative overflow-hidden transition-shadow hover:shadow-md ${
-                  isPopular ? 'border-blue-400' : isBest ? 'border-purple-400' : 'border-gray-200'}`}>
-                  {isPopular && <div className="absolute top-0 right-0 bg-blue-500 text-white text-xs font-bold px-3 py-1 rounded-bl-xl">{t('most_popular')}</div>}
+                  isPopular ? 'border-[#0E9E7A]' : isBest ? 'border-purple-400' : 'border-gray-200'}`}>
+                  {isPopular && <div className="absolute top-0 right-0 bg-[#0E9E7A] text-white text-xs font-bold px-3 py-1 rounded-bl-xl">{t('most_popular')}</div>}
                   {isBest && <div className="absolute top-0 right-0 bg-purple-500 text-white text-xs font-bold px-3 py-1 rounded-bl-xl">{t('best_price')}</div>}
                   <div className="flex items-start justify-between">
                     <div>
@@ -171,7 +171,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
                   </div>
                   <button onClick={() => handleBuy(pkg)} disabled={buying === pkg.id}
                     className={`mt-4 w-full py-3 rounded-xl font-semibold text-sm transition-all ${
-                      isPopular ? 'bg-blue-500 text-white hover:bg-blue-600 active:scale-95'
+                      isPopular ? 'bg-[#0E9E7A] text-white hover:bg-[#0E9E7A] active:scale-95'
                       : isBest ? 'bg-purple-500 text-white hover:bg-purple-600 active:scale-95'
                       : 'bg-gray-900 text-white hover:bg-gray-700 active:scale-95'
                     } disabled:opacity-50 disabled:cursor-not-allowed`}>
@@ -212,8 +212,8 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
           </div>
         )}
 
-        <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-xs text-blue-700 space-y-1">
-          <p className="font-semibold text-blue-800">{t('policy_title')}</p>
+        <div className="bg-[#EDF6FF] border border-[#c8e6f5] rounded-xl p-4 text-xs text-[#13274F] space-y-1">
+          <p className="font-semibold text-[#13274F]">{t('policy_title')}</p>
           <p>• {t('policy_no_expiry')}</p>
           <p>• {t('policy_no_refund')}</p>
           <p>• {t('policy_combine')}</p>

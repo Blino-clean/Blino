@@ -88,7 +88,7 @@ export default function PolitykaPrywatnosci() {
 
         <div className="mt-10 pt-6 border-t border-slate-200 text-sm text-slate-400">
           Wersja: 1.0 · Ostatnia aktualizacja: styczeń 2025 ·{' '}
-          <Link href="/regulamin" className="text-blue-500 hover:underline">Regulamin</Link>
+          <Link href="/regulamin" className="text-[#0E9E7A] hover:underline">Regulamin</Link>
         </div>
       </div>
     </div>

@@ -88,7 +88,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
         {/* Hero card */}
         <div className="card p-6">
           <div className="flex items-start gap-4">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-100 to-green-100 flex items-center justify-center text-3xl font-bold text-blue-600 flex-shrink-0 overflow-hidden">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#EDF6FF] to-[#e6f8f4] flex items-center justify-center text-3xl font-bold text-[#13274F] flex-shrink-0 overflow-hidden">
               {cleaner.avatar_url
                 ? <Image src={cleaner.avatar_url} alt={cleaner.full_name} fill className="object-cover" sizes="96px" />
                 : cleaner.full_name?.[0]?.toUpperCase()

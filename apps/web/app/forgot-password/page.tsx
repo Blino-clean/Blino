@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="flex items-center justify-between mb-4">
           <a href="/login" className="text-slate-400 hover:text-slate-600 text-xl">←</a>
@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
               </p>
               <a
                 href="/login"
-                className="mt-6 block text-sm text-blue-600 hover:underline"
+                className="mt-6 block text-sm text-[#0E9E7A] hover:underline"
               >
                 {t('forgot_back')}
               </a>
@@ -69,7 +69,7 @@ export default function ForgotPasswordPage() {
                   onChange={e => setEmail(e.target.value)}
                   placeholder="E-mail"
                   required
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E9E7A]"
                 />
 
                 {error && (

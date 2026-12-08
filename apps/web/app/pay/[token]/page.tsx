@@ -154,16 +154,16 @@ export default function PayTokenPage() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 max-w-sm w-full overflow-hidden">
 
-        <div className="bg-blue-600 p-4 text-white">
+        <div className="bg-[#13274F] p-4 text-white">
           <div className="flex items-center justify-between mb-3">
-            <a href="/dashboard" className="text-blue-200 hover:text-white text-xl leading-none">←</a>
+            <a href="/dashboard" className="text-white/60 hover:text-white text-xl leading-none">←</a>
             <LangSwitcher />
           </div>
           <div className="text-center">
             <div className="text-4xl mb-2">🧹</div>
             <h1 className="text-xl font-bold">{t('pay_header')}</h1>
             {b?.client?.full_name && (
-              <p className="text-blue-100 text-sm mt-1">{t('pay_hi')} {b.client.full_name.split(' ')[0]}!</p>
+              <p className="text-white/70 text-sm mt-1">{t('pay_hi')} {b.client.full_name.split(' ')[0]}!</p>
             )}
           </div>
         </div>
@@ -183,13 +183,13 @@ export default function PayTokenPage() {
 
         <div className="px-6 py-5 flex items-center justify-between bg-slate-50 border-b border-slate-100">
           <span className="font-semibold text-slate-700 text-sm">{t('pay_total')}</span>
-          <span className="text-3xl font-black text-blue-600">
+          <span className="text-3xl font-black text-[#13274F]">
             {Number(info!.amount).toFixed(2)} zł
           </span>
         </div>
 
         <div className="p-6 space-y-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
+          <div className="bg-[#EDF6FF] border border-[#c8e6f5] rounded-xl p-4 text-sm text-[#13274F]">
             <p className="font-semibold mb-1">{t('pay_how_title')}</p>
             <p>{t('pay_how_desc')}</p>
           </div>
@@ -233,7 +233,7 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 function Spinner() {
-  return <div className="w-10 h-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin mx-auto" />;
+  return <div className="w-10 h-10 rounded-full border-4 border-slate-200 border-t-[#0E9E7A] animate-spin mx-auto" />;
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {

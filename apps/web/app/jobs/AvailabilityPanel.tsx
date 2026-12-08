@@ -268,9 +268,9 @@ export default function AvailabilityPanel({ cleanerId }: { cleanerId: string }) 
       </div>
 
       {/* Info o algorytmie */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
+      <div className="bg-[#EDF6FF] border border-[#c8e6f5] rounded-xl p-4 text-sm text-[#13274F]">
         <p className="font-semibold mb-1">Jak działa algorytm?</p>
-        <p className="text-xs text-blue-700">
+        <p className="text-xs text-[#13274F]">
           Zlecenia są przypisywane automatycznie po opłaceniu przez klienta. Algorytm bierze pod uwagę Twoją dostępność, miasto i ocenę klientów. Im wyższa ocena, tym więcej zleceń. 🌟
         </p>
       </div>

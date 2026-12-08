@@ -31,7 +31,7 @@ export default function CookiesBanner() {
       <div className="max-w-2xl mx-auto flex flex-col sm:flex-row items-start sm:items-center gap-4">
         <div className="flex-1 text-sm text-slate-600">
           🍪 Używamy cookies do analizy ruchu i poprawy usług. Więcej w{' '}
-          <Link href="/polityka-prywatnosci" className="text-blue-600 hover:underline font-medium">
+          <Link href="/polityka-prywatnosci" className="text-[#0E9E7A] hover:underline font-medium">
             Polityce prywatności
           </Link>.
         </div>
@@ -44,7 +44,7 @@ export default function CookiesBanner() {
           </button>
           <button
             onClick={accept}
-            className="px-4 py-2 text-sm text-white bg-blue-600 rounded-xl hover:bg-blue-700 font-medium"
+            className="px-4 py-2 text-sm text-white bg-blue-600 rounded-xl hover:bg-[#0c8a6a] font-medium"
           >
             Akceptuję
           </button>

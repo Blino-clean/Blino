@@ -48,8 +48,8 @@ const SERVICE_LABELS: Record<string, string> = {
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   pending_payment: { label: 'Oczekuje płatności', color: 'bg-amber-100 text-amber-800' },
-  paid:            { label: 'Opłacone',            color: 'bg-blue-100 text-blue-800' },
-  assigned:        { label: 'Przypisane',           color: 'bg-blue-100 text-blue-800' },
+  paid:            { label: 'Opłacone',            color: 'bg-[#EDF6FF] text-[#13274F]' },
+  assigned:        { label: 'Przypisane',           color: 'bg-[#EDF6FF] text-[#13274F]' },
   confirmed:       { label: 'Potwierdzone',         color: 'bg-green-100 text-green-800' },
   in_progress:     { label: 'W trakcie',            color: 'bg-purple-100 text-purple-800' },
   completed:       { label: 'Ukończone',            color: 'bg-slate-100 text-slate-700' },
@@ -123,7 +123,7 @@ export default function AdminClient({
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-2xl font-black text-blue-600 tracking-tight">blino</span>
+            <BlinoLogo size="sm" />
             <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">
               {profile?.role === 'owner' ? 'Owner' : 'Manager'}
             </span>
@@ -242,7 +242,7 @@ export default function AdminClient({
                         <td className="px-4 py-3">
                           <button
                             onClick={() => setSelectedBooking(b)}
-                            className="text-xs text-blue-600 font-semibold hover:text-blue-700"
+                            className="text-xs text-[#0E9E7A] font-semibold hover:text-[#13274F]"
                           >
                             Zarządzaj
                           </button>
@@ -439,8 +439,8 @@ export default function AdminClient({
             </div>
 
             {/* Info box */}
-            <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-xs text-blue-700 space-y-1">
-              <p className="font-semibold text-blue-800">Jak znaleźć UUID klienta?</p>
+            <div className="bg-[#EDF6FF] border border-[#c8e6f5] rounded-xl p-4 text-xs text-[#13274F] space-y-1">
+              <p className="font-semibold text-[#13274F]">Jak znaleźć UUID klienta?</p>
               <p>Supabase Dashboard → Table Editor → profiles → wyszukaj po nazwisku lub emailu → skopiuj kolumnę id</p>
             </div>
           </div>
@@ -575,7 +575,7 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
         </div>
         <div className="flex gap-2 flex-shrink-0">
           <button onClick={() => setExpanded(e => !e)}
-            className="text-xs text-blue-600 font-medium border border-blue-200 px-2.5 py-1.5 rounded-lg hover:bg-blue-50">
+            className="text-xs text-[#0E9E7A] font-medium border border-blue-200 px-2.5 py-1.5 rounded-lg hover:bg-[#EDF6FF]">
             {expanded ? 'Zwiń' : 'Edytuj'}
           </button>
           <button onClick={toggleActive} disabled={toggling}
@@ -618,7 +618,7 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
               {CITIES.map(city => (
                 <button key={city} onClick={() => toggleCity(city)}
                   className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${
-                    cities.includes(city) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
+                    cities.includes(city) ? 'bg-[#0E9E7A] text-white border-[#0E9E7A]' : 'bg-white text-slate-600 border-slate-200 hover:border-[#0E9E7A]'
                   }`}>{city}</button>
               ))}
             </div>

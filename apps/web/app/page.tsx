@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../lib/supabase-client';
+import { BlinoLogo } from '../components/BlinoLogo';
 
 const RATE = 65;
 const MIN_DATE = () => {
@@ -325,18 +326,7 @@ const T = {
   },
 } as const;
 
-const BlinoLogo = ({ light = false }: { light?: boolean }) => (
-  <svg viewBox="0 0 280 72" width="196" height="51" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="56" height="56" rx="14" fill="#13274F"/>
-    <rect x="11" y="8" width="11" height="40" rx="3.5" fill="#FFFFFF"/>
-    <path d="M22 8 Q42 8 42 19 Q42 28 22 28 Z" fill="#FFFFFF"/>
-    <path d="M22 28 Q44 28 44 39 Q44 48 22 48 Z" fill="#0E9E7A"/>
-    <text x="66" y="39"
-          font-family="system-ui,-apple-system,Helvetica Neue,Arial,sans-serif"
-          font-size="30" font-weight="600" letter-spacing="-0.5"
-          fill={light ? "#FFFFFF" : "#13274F"}>blino</text>
-  </svg>
-);
+
 
 export default function LandingPage() {
   const router = useRouter();

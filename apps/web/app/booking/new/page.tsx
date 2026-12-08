@@ -31,7 +31,7 @@ export default function NewBookingPageWrapper() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin" />
+        <div className="w-10 h-10 rounded-full border-4 border-slate-200 border-t-[#0E9E7A] animate-spin" />
       </div>
     }>
       <NewBookingPage />
@@ -255,7 +255,7 @@ function NewBookingPage() {
           <button onClick={goBack} className="text-slate-400 hover:text-slate-600 text-xl">←</button>
           <div className="flex-1">
             <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-blue-600 rounded-full transition-all" style={{ width: `${stepN * 20}%` }} />
+              <div className="h-full bg-[#0E9E7A] rounded-full transition-all" style={{ width: `${stepN * 20}%` }} />
             </div>
           </div>
           <span className="text-xs text-slate-400">{stepN}/5</span>
@@ -272,13 +272,13 @@ function NewBookingPage() {
             <div className="space-y-3">
               {SERVICES.map(s => (
                 <button key={s.id} onClick={() => setService(s.id)}
-                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${service === s.id ? 'ring-2 ring-blue-500' : ''}`}>
+                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${service === s.id ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                   <span className="text-3xl">{s.emoji}</span>
                   <div className="flex-1">
                     <p className="font-semibold text-slate-800">{s.label}</p>
                     <p className="text-sm text-slate-500">{s.desc} · {t('book_summary_duration').toLowerCase()} {s.baseHours}{t('book_summary_hours')}</p>
                   </div>
-                  {service === s.id && <span className="text-blue-600">✓</span>}
+                  {service === s.id && <span className="text-[#0E9E7A]">✓</span>}
                 </button>
               ))}
             </div>
@@ -326,7 +326,7 @@ function NewBookingPage() {
               <div className="space-y-3">
                 {addresses.map(addr => (
                   <button key={addr.id} onClick={() => setAddressId(addr.id)}
-                    className={`w-full card p-4 text-left transition-all ${addressId === addr.id ? 'ring-2 ring-blue-500' : ''}`}>
+                    className={`w-full card p-4 text-left transition-all ${addressId === addr.id ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                     <div className="flex items-start justify-between">
                       <div>
                         <p className="font-semibold text-slate-800 text-sm">{addr.label}</p>
@@ -334,11 +334,11 @@ function NewBookingPage() {
                         <p className="text-sm text-slate-500">{addr.postal_code} {addr.city}</p>
                         {addr.floor && <p className="text-xs text-slate-400">{t('addr_floor')} {addr.floor}</p>}
                       </div>
-                      {addressId === addr.id && <span className="text-blue-600">✓</span>}
+                      {addressId === addr.id && <span className="text-[#0E9E7A]">✓</span>}
                     </div>
                   </button>
                 ))}
-                <a href="/addresses" className="text-sm text-blue-600 font-medium block text-center pt-2">+ {t('book_add_address')}</a>
+                <a href="/addresses" className="text-sm text-[#0E9E7A] font-medium block text-center pt-2">+ {t('book_add_address')}</a>
               </div>
             )}
             {addresses.length > 0 && (
@@ -396,10 +396,10 @@ function NewBookingPage() {
                   return (
                     <button key={str} disabled={isPast} onClick={() => !isPast && setDate(str)}
                       className={`mx-auto w-9 h-9 rounded-xl text-sm font-medium transition-all flex items-center justify-center
-                        ${isSelected ? 'bg-blue-600 text-white' :
+                        ${isSelected ? 'bg-[#0E9E7A] text-white' :
                           isPast ? 'text-slate-200 cursor-default' :
-                          isToday ? 'border-2 border-blue-400 text-blue-600 font-bold' :
-                          'text-slate-700 hover:bg-blue-50'}`}>
+                          isToday ? 'border-2 border-[#0E9E7A] text-[#0E9E7A] font-bold' :
+                          'text-slate-700 hover:bg-[#EDF6FF]'}`}>
                       {d.getDate()}
                     </button>
                   );
@@ -412,7 +412,7 @@ function NewBookingPage() {
               {TIME_SLOTS.map(slot => (
                 <button key={slot} onClick={() => setTime(slot)}
                   className={`py-2.5 rounded-xl text-sm font-medium border transition-all ${
-                    time === slot ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300'
+                    time === slot ? 'bg-blue-600 border-[#0E9E7A] text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-[#0E9E7A]'
                   }`}>{slot}</button>
               ))}
             </div>
@@ -420,16 +420,16 @@ function NewBookingPage() {
             <p className="text-sm font-semibold text-slate-700 mb-3">{t('supplies')}</p>
             <div className="grid grid-cols-2 gap-3 mb-6">
               <button onClick={() => setSuppliesOption('client')}
-                className={`card p-4 text-left transition-all ${suppliesOption === 'client' ? 'ring-2 ring-blue-500' : ''}`}>
+                className={`card p-4 text-left transition-all ${suppliesOption === 'client' ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                 <span className="text-2xl">🧴</span>
                 <p className="font-semibold text-slate-800 text-sm mt-2">{t('my_supplies')}</p>
                 <p className="text-xs text-slate-500 mt-0.5">{t('no_extra_charge')}</p>
               </button>
               <button onClick={() => setSuppliesOption('cleaner')}
-                className={`card p-4 text-left transition-all ${suppliesOption === 'cleaner' ? 'ring-2 ring-blue-500' : ''}`}>
+                className={`card p-4 text-left transition-all ${suppliesOption === 'cleaner' ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                 <span className="text-2xl">🛒</span>
                 <p className="font-semibold text-slate-800 text-sm mt-2">{t('cleaner_brings')}</p>
-                <p className="text-xs text-blue-600 font-semibold mt-0.5">+{SUPPLIES_FEE} zł</p>
+                <p className="text-xs text-[#0E9E7A] font-semibold mt-0.5">+{SUPPLIES_FEE} zł</p>
               </button>
             </div>
 
@@ -439,7 +439,7 @@ function NewBookingPage() {
                 className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">−</button>
               <div className="text-center">
                 <span className="text-2xl font-bold text-slate-800">{hours}{t('book_summary_hours')}</span>
-                <p className="text-sm text-blue-600 font-semibold mt-0.5">{price} zł</p>
+                <p className="text-sm text-[#0E9E7A] font-semibold mt-0.5">{price} zł</p>
               </div>
               <button onClick={() => setHours(h => Math.min(12, h + 0.5))}
                 className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">+</button>
@@ -461,25 +461,25 @@ function NewBookingPage() {
 
             {cleanersLoading ? (
               <div className="flex justify-center py-12">
-                <div className="w-8 h-8 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin" />
+                <div className="w-8 h-8 rounded-full border-4 border-slate-200 border-t-[#0E9E7A] animate-spin" />
               </div>
             ) : (
               <div className="space-y-3">
                 <button onClick={() => setSelectedCleanerId('')}
-                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${selectedCleanerId === '' ? 'ring-2 ring-blue-500' : ''}`}>
+                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${selectedCleanerId === '' ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                   <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-2xl flex-shrink-0">🎲</div>
                   <div className="flex-1">
                     <p className="font-semibold text-slate-800">{t('book_any_cleaner')}</p>
                     <p className="text-xs text-slate-500">{t('book_any_cleaner_sub')}</p>
                   </div>
-                  {selectedCleanerId === '' && <span className="text-blue-600">✓</span>}
+                  {selectedCleanerId === '' && <span className="text-[#0E9E7A]">✓</span>}
                 </button>
 
                 {cleaners.length === 0 ? (
                   <p className="text-sm text-slate-400 text-center py-4">{t('book_no_cleaners')}</p>
                 ) : cleaners.map(cl => (
                   <button key={cl.id} onClick={() => setSelectedCleanerId(cl.id)}
-                    className={`w-full card p-4 text-left transition-all ${selectedCleanerId === cl.id ? 'ring-2 ring-blue-500' : ''}`}>
+                    className={`w-full card p-4 text-left transition-all ${selectedCleanerId === cl.id ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                     <div className="flex items-start gap-4">
                       <div className="w-14 h-14 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold text-slate-600 flex-shrink-0 overflow-hidden">
                         {cl.avatar_url
@@ -502,14 +502,14 @@ function NewBookingPage() {
                             {cl.districts.map((d: string) => (
                               <span key={d} className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                                 district && d.toLowerCase() === district.toLowerCase()
-                                  ? 'bg-blue-100 text-blue-700'
+                                  ? 'bg-[#EDF6FF] text-[#13274F]'
                                   : 'bg-slate-100 text-slate-500'
                               }`}>{d}</span>
                             ))}
                           </div>
                         )}
                       </div>
-                      {selectedCleanerId === cl.id && <span className="text-blue-600 flex-shrink-0 mt-1">✓</span>}
+                      {selectedCleanerId === cl.id && <span className="text-[#13274F] flex-shrink-0 mt-1">✓</span>}
                     </div>
                   </button>
                 ))}
@@ -542,7 +542,7 @@ function NewBookingPage() {
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-slate-800">{t('book_summary_price')}</span>
-                  <span className="text-xl font-bold text-blue-600">{price.toFixed(2)} zł</span>
+                  <span className="text-xl font-bold text-[#0E9E7A]">{price.toFixed(2)} zł</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1 text-right">
                   ({RATE} zł/h × {hours}{t('book_summary_hours')}{suppliesOption === 'cleaner' ? ` + ${SUPPLIES_FEE} zł` : ''})

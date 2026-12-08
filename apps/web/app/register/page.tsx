@@ -5,11 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
+import { BlinoLogo } from '../../components/BlinoLogo';
 
 type Role = 'client' | 'cleaner';
 
 export default function RegisterPageWrapper() {
-  return <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-10 h-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin" /></div>}><RegisterPage /></Suspense>;
+  return <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-10 h-10 rounded-full border-4 border-slate-200 border-t-[#0E9E7A] animate-spin" /></div>}><RegisterPage /></Suspense>;
 }
 
 function RegisterPage() {
@@ -102,8 +103,8 @@ function RegisterPage() {
 
         {/* Logo */}
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-black text-blue-600 tracking-tight">blino</h1>
-          <p className="text-slate-500 mt-2 text-sm">{t('login_subtitle')}</p>
+          <div className="flex justify-center mb-2"><BlinoLogo size="lg" /></div>
+          <p className="text-slate-500 mt-1 text-sm">{t('login_subtitle')}</p>
           <div className="mt-3 flex justify-center">
             <LangSwitcher />
           </div>
@@ -119,7 +120,7 @@ function RegisterPage() {
               onClick={() => setRole('client')}
               className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                 role === 'client'
-                  ? 'bg-white text-blue-600 shadow-sm'
+                  ? 'bg-white text-[#13274F] shadow-sm'
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
@@ -251,7 +252,7 @@ function RegisterPage() {
 
         <p className="text-center text-sm text-slate-500 mt-6">
           {t('already_account')}{' '}
-          <Link href="/login" className="text-blue-600 hover:text-blue-700 font-semibold">
+          <Link href="/login" className="text-[#0E9E7A] hover:text-[#0c8a6a] font-semibold">
             {t('login_btn')}
           </Link>
         </p>

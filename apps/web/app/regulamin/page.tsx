@@ -66,7 +66,7 @@ export default function ReguaminPage() {
         <p>4. W uzasadnionych przypadkach blino może zaproponować ponowne wykonanie usługi lub częściowy zwrot kosztów.</p>
 
         <h2>§9. Ochrona danych osobowych</h2>
-        <p>Zasady przetwarzania danych osobowych opisane są w <Link href="/polityka-prywatnosci" className="text-blue-600 hover:underline">Polityce Prywatności</Link>.</p>
+        <p>Zasady przetwarzania danych osobowych opisane są w <Link href="/polityka-prywatnosci" className="text-[#0E9E7A] hover:underline">Polityce Prywatności</Link>.</p>
 
         <h2>§10. Postanowienia końcowe</h2>
         <p>1. blino zastrzega sobie prawo do zmiany Regulaminu. O zmianach Użytkownicy będą informowani z 14-dniowym wyprzedzeniem.</p>
@@ -75,7 +75,7 @@ export default function ReguaminPage() {
 
         <div className="mt-10 pt-6 border-t border-slate-200 text-sm text-slate-400">
           Wersja: 1.0 · Ostatnia aktualizacja: styczeń 2025 ·{' '}
-          <Link href="/polityka-prywatnosci" className="text-blue-500 hover:underline">Polityka prywatności</Link>
+          <Link href="/polityka-prywatnosci" className="text-[#0E9E7A] hover:underline">Polityka prywatności</Link>
         </div>
       </div>
     </div>

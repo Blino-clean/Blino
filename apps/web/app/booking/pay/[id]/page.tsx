@@ -133,7 +133,7 @@ export default function PayBookingPage() {
 
   if (loading) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-      <div className="w-10 h-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin" />
+      <div className="w-10 h-10 rounded-full border-4 border-slate-200 border-t-[#0E9E7A] animate-spin" />
     </div>
   );
 
@@ -162,15 +162,15 @@ export default function PayBookingPage() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 max-w-sm w-full overflow-hidden">
 
-        <div className="bg-blue-600 p-4 text-white">
+        <div className="bg-[#13274F] p-4 text-white">
           <div className="flex items-center justify-between mb-3">
-            <button onClick={() => router.push('/dashboard')} className="text-blue-200 hover:text-white text-xl leading-none">←</button>
+            <button onClick={() => router.push('/dashboard')} className="text-white/60 hover:text-white text-xl leading-none">←</button>
             <LangSwitcher />
           </div>
           <div className="text-center">
             <div className="text-4xl mb-2">💳</div>
             <h1 className="text-xl font-bold">{t('bpay_header')}</h1>
-            <p className="text-blue-100 text-sm mt-1">{t('bpay_header_sub')}</p>
+            <p className="text-white/70 text-sm mt-1">{t('bpay_header_sub')}</p>
           </div>
         </div>
 
@@ -185,7 +185,7 @@ export default function PayBookingPage() {
 
         <div className="px-6 py-4 flex items-center justify-between bg-slate-50 border-b border-slate-100">
           <span className="font-semibold text-slate-700">{t('bpay_total')}</span>
-          <span className="text-2xl font-black text-blue-600">
+          <span className="text-2xl font-black text-[#0E9E7A]">
             {booking.total_price.toFixed(2)} zł
           </span>
         </div>
@@ -233,7 +233,7 @@ export default function PayBookingPage() {
 
           {generating ? (
             <div className="flex items-center justify-center gap-3 py-4">
-              <div className="w-5 h-5 rounded-full border-2 border-blue-300 border-t-blue-600 animate-spin" />
+              <div className="w-5 h-5 rounded-full border-2 border-slate-200 border-t-[#0E9E7A] animate-spin" />
               <span className="text-sm text-slate-500">{t('bpay_generating')}</span>
             </div>
           ) : paymentUrl ? (
@@ -246,7 +246,7 @@ export default function PayBookingPage() {
                   href={paymentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block w-full text-center py-3 bg-blue-600 text-white font-bold rounded-xl text-sm hover:bg-blue-700 transition-colors"
+                  className="block w-full text-center py-3 bg-[#0E9E7A] text-white font-bold rounded-xl text-sm hover:bg-[#0c8a6a] transition-colors"
                 >
                   {t('bpay_open_link')}
                 </a>

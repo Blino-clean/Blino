@@ -102,25 +102,25 @@ export default function JobsPage() {
 
       <div className="max-w-lg mx-auto px-4 py-8">
         {/* Hero */}
-        <div className="bg-blue-600 rounded-2xl p-6 mb-8 text-white">
+        <div className="bg-[#13274F] rounded-2xl p-6 mb-8 text-white">
           <div className="text-4xl mb-3">🧹</div>
-          <h1 className="text-2xl font-bold mb-2">Zostań sprzątaczką blino</h1>
-          <p className="text-blue-100 text-sm leading-relaxed">
+          <h1 className="text-2xl font-bold mb-2">Dołącz do zespołu blino</h1>
+          <p className="text-white/70 text-sm leading-relaxed">
             Elastyczne godziny, stałe zlecenia, terminowe wypłaty.
             Dołącz do naszego zespołu i zarabiaj na swoich zasadach.
           </p>
           <div className="grid grid-cols-3 gap-3 mt-5">
-            <div className="bg-blue-500/50 rounded-xl p-3 text-center">
+            <div className="bg-white/15 rounded-xl p-3 text-center">
               <p className="text-xl font-bold">65 zł</p>
-              <p className="text-xs text-blue-200">za godzinę</p>
+              <p className="text-xs text-white/60">za godzinę</p>
             </div>
-            <div className="bg-blue-500/50 rounded-xl p-3 text-center">
+            <div className="bg-white/15 rounded-xl p-3 text-center">
               <p className="text-xl font-bold">Flex</p>
-              <p className="text-xs text-blue-200">grafik</p>
+              <p className="text-xs text-white/60">grafik</p>
             </div>
-            <div className="bg-blue-500/50 rounded-xl p-3 text-center">
+            <div className="bg-white/15 rounded-xl p-3 text-center">
               <p className="text-xl font-bold">UoZ</p>
-              <p className="text-xs text-blue-200">umowa</p>
+              <p className="text-xs text-white/60">umowa</p>
             </div>
           </div>
         </div>
@@ -145,7 +145,7 @@ export default function JobsPage() {
                 value={form.full_name}
                 onChange={e => set('full_name', e.target.value)}
                 placeholder="Anna Kowalska"
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E9E7A]"
               />
             </div>
 
@@ -158,7 +158,7 @@ export default function JobsPage() {
                 value={form.phone}
                 onChange={e => set('phone', e.target.value)}
                 placeholder="+48 123 456 789"
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E9E7A]"
               />
             </div>
 
@@ -171,7 +171,7 @@ export default function JobsPage() {
                 value={form.email}
                 onChange={e => set('email', e.target.value)}
                 placeholder="anna@example.com"
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E9E7A]"
               />
             </div>
           </div>
@@ -186,8 +186,8 @@ export default function JobsPage() {
                   onClick={() => set('city', c)}
                   className={`py-2.5 px-4 rounded-xl text-sm font-medium border transition-all text-left ${
                     form.city === c
-                      ? 'bg-blue-600 border-blue-600 text-white'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
+                      ? 'bg-blue-600 border-[#0E9E7A] text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-[#0E9E7A]'
                   }`}
                 >
                   {c}
@@ -206,8 +206,8 @@ export default function JobsPage() {
                   onClick={() => set('experience', e.id)}
                   className={`w-full py-2.5 px-4 rounded-xl text-sm font-medium border transition-all text-left ${
                     form.experience === e.id
-                      ? 'bg-blue-600 border-blue-600 text-white'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
+                      ? 'bg-blue-600 border-[#0E9E7A] text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-[#0E9E7A]'
                   }`}
                 >
                   {e.label}
@@ -226,8 +226,8 @@ export default function JobsPage() {
                   onClick={() => set('availability', a.id)}
                   className={`py-2.5 px-4 rounded-xl text-sm font-medium border transition-all text-left ${
                     form.availability === a.id
-                      ? 'bg-blue-600 border-blue-600 text-white'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
+                      ? 'bg-blue-600 border-[#0E9E7A] text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-[#0E9E7A]'
                   }`}
                 >
                   {a.label}
@@ -244,7 +244,7 @@ export default function JobsPage() {
                 type="checkbox"
                 checked={form.has_own_supplies}
                 onChange={e => set('has_own_supplies', e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600"
+                className="w-4 h-4 rounded accent-[#0E9E7A]"
               />
               <span className="text-sm text-slate-700">Mam własne środki czystości i sprzęt</span>
             </label>
@@ -254,7 +254,7 @@ export default function JobsPage() {
                 type="checkbox"
                 checked={form.has_driving_license}
                 onChange={e => set('has_driving_license', e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600"
+                className="w-4 h-4 rounded accent-[#0E9E7A]"
               />
               <span className="text-sm text-slate-700">Posiadam prawo jazdy kat. B</span>
             </label>
@@ -268,7 +268,7 @@ export default function JobsPage() {
                 onChange={e => set('message', e.target.value)}
                 placeholder="Napisz coś o sobie, swoim doświadczeniu lub pytania..."
                 rows={3}
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E9E7A] resize-none"
               />
             </div>
           </div>
@@ -276,7 +276,7 @@ export default function JobsPage() {
           <p className="text-xs text-slate-400 text-center px-2">
             Wysyłając formularz zgadzasz się na przetwarzanie danych osobowych w celu rekrutacji.
             Więcej w{' '}
-            <Link href="/polityka-prywatnosci" className="text-blue-500 hover:underline">
+            <Link href="/polityka-prywatnosci" className="text-[#0E9E7A] hover:underline">
               Polityce prywatności
             </Link>.
           </p>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
+import { BlinoLogo } from '../../components/BlinoLogo';
 import { getSupabaseClient } from '../../lib/supabase-client';
 
 const SERVICE_LABELS: Record<string, string> = {
@@ -11,7 +12,7 @@ const SERVICE_LABELS: Record<string, string> = {
 };
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   pending_payment: { label: 'Oczekuje płatności', color: 'bg-amber-100 text-amber-800' },
-  paid:            { label: 'Opłacone', color: 'bg-blue-100 text-blue-800' },
+  paid:            { label: 'Opłacone', color: 'bg-[#EDF6FF] text-[#13274F]' },
   assigned:        { label: 'Przypisane', color: 'bg-indigo-100 text-indigo-800' },
   confirmed:       { label: 'Potwierdzone', color: 'bg-green-100 text-green-800' },
   in_progress:     { label: 'W toku', color: 'bg-purple-100 text-purple-800' },
@@ -203,16 +204,16 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
     setTimeout(() => setDistrictsSaved(false), 2500);
   }
 
-  const inp = "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white";
+  const inp = "w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E9E7A] bg-white";
 
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
         <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3"><span className="font-bold text-blue-600 text-lg">blino</span><LangSwitcher /></div>
+          <div className="flex items-center gap-3"><BlinoLogo size="sm" /><LangSwitcher /></div>
           <div className="flex items-center gap-2">
             <span className="text-sm text-slate-600">{profile.full_name?.split(' ')[0]}</span>
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm">
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-[#13274F] font-bold text-sm">
               {profile.full_name?.[0] ?? '?'}
             </div>
           </div>
@@ -221,20 +222,20 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
 
       <div className="bg-gradient-to-br from-blue-600 to-blue-700 text-white px-4 py-6">
         <div className="max-w-lg mx-auto">
-          <p className="text-blue-200 text-sm mb-1">Cześć, {profile.full_name?.split(' ')[0]}! 👋</p>
+          <p className="text-white/60 text-sm mb-1">Cześć, {profile.full_name?.split(' ')[0]}! 👋</p>
           <h1 className="text-2xl font-bold mb-4">{t('cleaner_panel')}</h1>
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-white/15 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold">{upcoming.length}</p>
-              <p className="text-xs text-blue-200">nadchodzące</p>
+              <p className="text-xs text-white/60">nadchodzące</p>
             </div>
             <div className="bg-white/15 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold">{monthEarnings.toFixed(0)} zł</p>
-              <p className="text-xs text-blue-200">ten miesiąc</p>
+              <p className="text-xs text-white/60">ten miesiąc</p>
             </div>
             <div className="bg-white/15 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold">{history.filter(b=>b.status==='completed').length}</p>
-              <p className="text-xs text-blue-200">ukończone</p>
+              <p className="text-xs text-white/60">ukończone</p>
             </div>
           </div>
         </div>
@@ -244,7 +245,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
         <div className="max-w-lg mx-auto px-4 flex gap-1 overflow-x-auto">
           {[{id:'bookings',label:'🧹 '+t('tab_bookings').replace('🧹 ','')},{id:'calendar',label:'📅 '+t('tab_calendar').replace('📅 ','')},{id:'reports',label:'📋 '+t('tab_reports').replace('📋 ','')},{id:'earnings',label:'💰 '+t('tab_earnings').replace('💰 ','')},{id:'settings',label:'⚙️ '+t('tab_settings').replace('⚙️ ','')}].map(t => (
             <button key={t.id} onClick={() => setTab(t.id as any)}
-              className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab===t.id?'border-blue-600 text-blue-600':'border-transparent text-slate-500 hover:text-slate-700'}`}>
+              className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab===t.id?'border-[#0E9E7A] text-blue-600':'border-transparent text-slate-500 hover:text-slate-700'}`}>
               {t.label}
             </button>
           ))}
@@ -268,7 +269,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
                 const tl = timeLeft(offer.expires_at);
                 const expiring = new Date(offer.expires_at).getTime() - now2 < 5 * 60 * 1000;
                 return (
-                  <div key={offer.id} className={`rounded-2xl border-2 p-4 space-y-3 ${expiring ? 'border-red-400 bg-red-50' : 'border-blue-400 bg-blue-50'}`}>
+                  <div key={offer.id} className={`rounded-2xl border-2 p-4 space-y-3 ${expiring ? 'border-red-400 bg-red-50' : 'border-[#0E9E7A] bg-blue-50'}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-bold text-slate-800 text-base">{SERVICE_LABELS[b?.service_type] ?? b?.service_type}</p>
@@ -307,7 +308,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
           <div className="flex gap-2">
             {[{id:'upcoming',label:`Nadchodzące${upcoming.length>0?` (${upcoming.length})`:''}`},{id:'history',label:'Historia'}].map(t=>(
               <button key={t.id} onClick={()=>setBookingTab(t.id as any)}
-                className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-all ${bookingTab===t.id?'bg-blue-600 border-blue-600 text-white':'bg-white border-slate-200 text-slate-600'}`}>
+                className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-all ${bookingTab===t.id?'bg-blue-600 border-[#0E9E7A] text-white':'bg-white border-slate-200 text-slate-600'}`}>
                 {t.label}
               </button>
             ))}
@@ -323,7 +324,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
         </>)}
 
         {tab === 'calendar' && (<>
-          <button onClick={()=>setShowEventForm(true)} className="w-full bg-blue-600 text-white rounded-xl py-3 text-sm font-semibold hover:bg-blue-700">
+          <button onClick={()=>setShowEventForm(true)} className="w-full bg-[#0E9E7A] text-white rounded-xl py-3 text-sm font-semibold hover:bg-[#0c8a6a]">
             + Dodaj wydarzenie
           </button>
           {showEventForm && (
@@ -338,7 +339,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
               <div className="grid grid-cols-3 gap-2">
                 {EVENT_TYPES.map(t=>(
                   <button key={t.id} type="button" onClick={()=>setEventForm(f=>({...f,type:t.id}))}
-                    className={`py-2 px-2 rounded-xl text-xs font-medium border transition-all text-center ${eventForm.type===t.id?'bg-blue-600 border-blue-600 text-white':'bg-white border-slate-200 text-slate-700'}`}>
+                    className={`py-2 px-2 rounded-xl text-xs font-medium border transition-all text-center ${eventForm.type===t.id?'bg-blue-600 border-[#0E9E7A] text-white':'bg-white border-slate-200 text-slate-700'}`}>
                     {t.label}
                   </button>
                 ))}
@@ -346,7 +347,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
               <textarea value={eventForm.notes} onChange={e=>setEventForm(f=>({...f,notes:e.target.value}))} placeholder="Notatka (opcjonalnie)" rows={2} className={inp+' resize-none'}/>
               <div className="flex gap-2">
                 <button onClick={()=>setShowEventForm(false)} className="flex-1 py-2 rounded-xl text-sm border border-slate-200 text-slate-600">Anuluj</button>
-                <button onClick={saveEvent} disabled={eventSaving} className="flex-1 py-2 rounded-xl text-sm bg-blue-600 text-white font-semibold disabled:opacity-50">
+                <button onClick={saveEvent} disabled={eventSaving} className="flex-1 py-2 rounded-xl text-sm bg-[#0E9E7A] text-white font-semibold disabled:opacity-50">
                   {eventSaving?'Zapisuję...':'Zapisz'}
                 </button>
               </div>
@@ -369,7 +370,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
         </>)}
 
         {tab === 'reports' && (<>
-          <button onClick={()=>setShowReportForm(true)} className="w-full bg-blue-600 text-white rounded-xl py-3 text-sm font-semibold hover:bg-blue-700">
+          <button onClick={()=>setShowReportForm(true)} className="w-full bg-[#0E9E7A] text-white rounded-xl py-3 text-sm font-semibold hover:bg-[#0c8a6a]">
             + Nowe zgłoszenie
           </button>
           {showReportForm && (
@@ -378,7 +379,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
               <div className="space-y-2">
                 {REPORT_TYPES.map(t=>(
                   <button key={t.id} type="button" onClick={()=>setReportForm(f=>({...f,type:t.id}))}
-                    className={`w-full py-2.5 px-4 rounded-xl text-sm font-medium border text-left transition-all ${reportForm.type===t.id?'bg-blue-600 border-blue-600 text-white':'bg-white border-slate-200 text-slate-700'}`}>
+                    className={`w-full py-2.5 px-4 rounded-xl text-sm font-medium border text-left transition-all ${reportForm.type===t.id?'bg-blue-600 border-[#0E9E7A] text-white':'bg-white border-slate-200 text-slate-700'}`}>
                     {t.label}
                   </button>
                 ))}
@@ -392,7 +393,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
               <textarea value={reportForm.description} onChange={e=>setReportForm(f=>({...f,description:e.target.value}))} placeholder="Opisz sytuację *" rows={4} className={inp+' resize-none'}/>
               <div className="flex gap-2">
                 <button onClick={()=>setShowReportForm(false)} className="flex-1 py-2 rounded-xl text-sm border border-slate-200 text-slate-600">Anuluj</button>
-                <button onClick={saveReport} disabled={reportSaving} className="flex-1 py-2 rounded-xl text-sm bg-blue-600 text-white font-semibold disabled:opacity-50">
+                <button onClick={saveReport} disabled={reportSaving} className="flex-1 py-2 rounded-xl text-sm bg-[#0E9E7A] text-white font-semibold disabled:opacity-50">
                   {reportSaving?'Wysyłam...':'Wyślij'}
                 </button>
               </div>
@@ -405,7 +406,7 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
             <div key={r.id} className="bg-white rounded-2xl border border-slate-200 p-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-semibold text-slate-800">{REPORT_TYPES.find(t=>t.id===r.type)?.label??r.type}</span>
-                <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${r.status==='resolved'?'bg-green-100 text-green-700':r.status==='reviewed'?'bg-blue-100 text-blue-700':'bg-amber-100 text-amber-700'}`}>
+                <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${r.status==='resolved'?'bg-green-100 text-green-700':r.status==='reviewed'?'bg-[#EDF6FF] text-[#13274F]':'bg-amber-100 text-amber-700'}`}>
                   {r.status==='resolved'?'Rozwiązane':r.status==='reviewed'?'W trakcie':'Nowe'}
                 </span>
               </div>
@@ -426,14 +427,14 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
                   return (
                     <button key={d} type="button"
                       onClick={() => setDistricts(arr => active ? arr.filter(x => x !== d) : [...arr, d])}
-                      className={`py-2.5 px-3 rounded-xl text-sm font-medium border text-left transition-all ${active ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'}`}>
+                      className={`py-2.5 px-3 rounded-xl text-sm font-medium border text-left transition-all ${active ? 'bg-blue-600 border-[#0E9E7A] text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-[#0E9E7A]'}`}>
                       {active ? '✓ ' : ''}{d}
                     </button>
                   );
                 })}
               </div>
               <button onClick={saveDistricts} disabled={districtsSaving}
-                className="w-full py-3 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
+                className="w-full py-3 bg-[#0E9E7A] text-white rounded-xl text-sm font-semibold hover:bg-[#0c8a6a] disabled:opacity-50">
                 {districtsSaved ? '✓ Zapisano!' : districtsSaving ? 'Zapisuję...' : 'Zapisz dzielnice'}
               </button>
             </div>
@@ -500,7 +501,7 @@ function BookingCard({ booking: b, onAction, loading }: any) {
         {b.supplies_by_cleaner && <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">Własne środki</span>}
       </div>
       {b.status==='paid' && <button onClick={()=>onAction(b.id,'confirmed')} disabled={loading} className="w-full py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50">{loading?'...':'✓ Potwierdź zlecenie'}</button>}
-      {b.status==='confirmed' && <button onClick={()=>onAction(b.id,'in_progress')} disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">{loading?'...':'▶ Zacznij sprzątanie'}</button>}
+      {b.status==='confirmed' && <button onClick={()=>onAction(b.id,'in_progress')} disabled={loading} className="w-full py-2 bg-[#0E9E7A] text-white rounded-xl text-sm font-semibold hover:bg-[#0c8a6a] disabled:opacity-50">{loading?'...':'▶ Zacznij sprzątanie'}</button>}
       {b.status==='in_progress' && <button onClick={()=>onAction(b.id,'completed')} disabled={loading} className="w-full py-2 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-900 disabled:opacity-50">{loading?'...':'✓ Oznacz jako ukończone'}</button>}
     </div>
   );

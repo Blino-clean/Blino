@@ -110,7 +110,7 @@ export default function AddressesPage() {
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-slate-800 text-sm">{addr.label}</span>
                 {addr.is_default && (
-                  <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold">
+                  <span className="text-xs bg-[#EDF6FF] text-[#13274F] px-2 py-0.5 rounded-full font-semibold">
                     {t('addr_default')}
                   </span>
                 )}
@@ -129,7 +129,7 @@ export default function AddressesPage() {
             {!addr.is_default && (
               <button
                 onClick={() => handleSetDefault(addr.id)}
-                className="mt-3 text-xs text-blue-600 hover:text-blue-700 font-medium"
+                className="mt-3 text-xs text-[#0E9E7A] hover:text-[#0c8a6a] font-medium"
               >
                 {t('addr_set_default')}
               </button>
@@ -229,7 +229,7 @@ export default function AddressesPage() {
         ) : (
           <button
             onClick={() => setShowForm(true)}
-            className="w-full card p-4 text-blue-600 font-semibold text-sm hover:bg-blue-50 transition-colors border-dashed border-2 border-blue-200 bg-transparent"
+            className="w-full card p-4 text-[#0E9E7A] font-semibold text-sm hover:bg-[#EDF6FF] transition-colors border-dashed border-2 border-blue-200 bg-transparent"
           >
             {t('addr_add')}
           </button>

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
+import { BlinoLogo } from '../../components/BlinoLogo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,8 +37,8 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-black text-blue-600 tracking-tight">blino</h1>
-          <p className="text-slate-500 mt-2 text-sm">{t('login_subtitle')}</p>
+          <div className="flex justify-center mb-2"><BlinoLogo size="lg" /></div>
+          <p className="text-slate-500 mt-1 text-sm">{t('login_subtitle')}</p>
           <div className="mt-3 flex justify-center">
             <LangSwitcher />
           </div>
@@ -65,7 +66,7 @@ export default function LoginPage() {
             <div>
               <div className="flex justify-between items-center mb-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t('field_password')}</label>
-                <Link href="/forgot-password" className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+                <Link href="/forgot-password" className="text-xs text-[#0E9E7A] hover:text-[#0c8a6a] font-medium">
                   {t('forgot_password')}
                 </Link>
               </div>
@@ -90,7 +91,7 @@ export default function LoginPage() {
         </div>
         <p className="text-center text-sm text-slate-500 mt-6">
           {t('no_account')}{' '}
-          <Link href="/register" className="text-blue-600 hover:text-blue-700 font-semibold">
+          <Link href="/register" className="text-[#0E9E7A] hover:text-[#0c8a6a] font-semibold">
             {t('register_link')}
           </Link>
         </p>

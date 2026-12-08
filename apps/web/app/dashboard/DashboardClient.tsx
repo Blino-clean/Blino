@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
+import { BlinoLogo } from '../../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSupabaseClient } from '../../lib/supabase-client';
@@ -138,8 +139,8 @@ function getServiceLabel(type: string, t: (k: string) => string): string {
 function getStatusConfig(status: string, t: (k: string) => string): { label: string; color: string } {
   const cfg: Record<string, { label: string; color: string }> = {
     pending_payment: { label: t('status_pending_payment'), color: 'bg-amber-100 text-amber-800' },
-    paid:            { label: t('status_paid'),            color: 'bg-blue-100 text-blue-800' },
-    assigned:        { label: t('status_assigned'),        color: 'bg-blue-100 text-blue-800' },
+    paid:            { label: t('status_paid'),            color: 'bg-[#EDF6FF] text-[#13274F]' },
+    assigned:        { label: t('status_assigned'),        color: 'bg-[#EDF6FF] text-[#13274F]' },
     confirmed:       { label: t('status_confirmed'),       color: 'bg-green-100 text-green-800' },
     in_progress:     { label: t('status_in_progress'),     color: 'bg-purple-100 text-purple-800' },
     completed:       { label: t('status_completed'),       color: 'bg-slate-100 text-slate-700' },
@@ -196,11 +197,11 @@ export default function DashboardClient({
       {/* Header */}
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3"><span className="text-2xl font-black text-blue-600 tracking-tight">blino</span><LangSwitcher /></div>
+          <div className="flex items-center gap-3"><BlinoLogo size="sm" /><LangSwitcher /></div>
           <div className="relative">
             <button
               onClick={() => setMenuOpen(o => !o)}
-              className="w-9 h-9 rounded-full bg-blue-100 text-blue-700 font-bold text-sm flex items-center justify-center"
+              className="w-9 h-9 rounded-full bg-[#EDF6FF] text-[#13274F] font-bold text-sm flex items-center justify-center"
             >
               {profile?.full_name?.[0]?.toUpperCase() ?? 'K'}
             </button>
@@ -228,18 +229,18 @@ export default function DashboardClient({
 
         {/* Hero CTA */}
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 text-white">
-          <p className="text-blue-100 text-sm mb-1">{t('hello')}, {firstName}! 👋</p>
+          <p className="text-white/70 text-sm mb-1">{t('hello')}, {firstName}! 👋</p>
           <h1 className="text-2xl font-bold mb-4">{t('order_cleaning')}</h1>
           <div className="flex flex-wrap gap-2">
             <Link
               href="/booking/new"
-              className="inline-flex items-center gap-2 bg-white text-blue-700 font-bold px-5 py-2.5 rounded-xl hover:bg-blue-50 transition-colors text-sm"
+              className="inline-flex items-center gap-2 bg-white text-[#13274F] font-bold px-5 py-2.5 rounded-xl hover:bg-[#EDF6FF] transition-colors text-sm"
             >
               {t('new_order')}
             </Link>
             <Link
               href="/packages"
-              className="inline-flex items-center gap-2 bg-blue-500/50 text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-blue-500/70 transition-colors text-sm border border-blue-400/50"
+              className="inline-flex items-center gap-2 bg-white/15 text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-white/25 transition-colors text-sm border border-white/30"
             >
               🎁 {t('packages_btn')}
             </Link>
@@ -376,7 +377,7 @@ export default function DashboardClient({
                 <p className="text-xs text-slate-500">{t('prepaid_cleanings')}</p>
               </div>
             </div>
-            <Link href="/cleaners" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
+            <Link href="/cleaners" className="text-blue-600 text-sm font-semibold hover:text-[#13274F]">
               {t('see')} →
             </Link>
           </div>
@@ -393,7 +394,7 @@ export default function DashboardClient({
                 </p>
               </div>
             </div>
-            <Link href="/addresses" className="text-blue-600 text-sm font-semibold hover:text-blue-700">
+            <Link href="/addresses" className="text-blue-600 text-sm font-semibold hover:text-[#13274F]">
               {t('manage')}
             </Link>
           </div>
@@ -592,7 +593,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
             </button>
           )}
           {b.status === 'completed' && (
-            <button className="text-xs text-blue-600 font-semibold hover:text-blue-700">
+            <button className="text-xs text-[#0E9E7A] font-semibold hover:text-[#13274F]">
               {t('reorder')}
             </button>
           )}

@@ -406,7 +406,7 @@ function ReviewsTab({ reviews, supabase }: { reviews: Review[]; cleanerId: strin
           ) : !r.reply && (
             <button
               onClick={() => { setReplyingTo(r.id); setReplyText(''); }}
-              className="text-xs text-blue-600 hover:text-blue-700 font-semibold"
+              className="text-xs text-[#0E9E7A] hover:text-[#0c8a6a] font-semibold"
             >
               + Odpowiedz na opinię
             </button>
@@ -567,7 +567,7 @@ function JobModal({ job, onClose, onUpdateStatus, updating }: {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-blue-600 font-semibold mt-2 inline-block"
+                className="text-xs text-[#0E9E7A] font-semibold mt-2 inline-block"
               >
                 Otwórz w Mapach →
               </a>

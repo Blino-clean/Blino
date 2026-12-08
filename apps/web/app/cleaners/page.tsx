@@ -79,7 +79,7 @@ export default async function CleanersPage() {
               >
                 {/* Avatar + name */}
                 <div className="flex items-center gap-3 mb-3">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-100 to-green-100 flex items-center justify-center text-2xl font-bold text-blue-600 flex-shrink-0 overflow-hidden">
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#EDF6FF] to-[#e6f8f4] flex items-center justify-center text-2xl font-bold text-[#13274F] flex-shrink-0 overflow-hidden">
                     {c.avatar_url
                       ? <Image src={c.avatar_url} alt={c.full_name} fill className="object-cover" sizes="48px" />
                       : c.full_name?.[0]?.toUpperCase()
@@ -113,7 +113,7 @@ export default async function CleanersPage() {
                   <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 flex-1">{c.bio}</p>
                 )}
 
-                <p className="text-xs text-blue-600 font-semibold mt-3">Zobacz profil →</p>
+                <p className="text-xs text-[#0E9E7A] font-semibold mt-3">Zobacz profil →</p>
               </Link>
             ))}
           </div>
