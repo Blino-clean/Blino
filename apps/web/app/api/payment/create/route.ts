@@ -14,8 +14,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { p24Register } from '../../../../lib/przelewy24';
+import { paymentRatelimit, getIp, tooManyRequests } from '../../../../lib/ratelimit';
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 5 requests per minute per IP
+  const { success } = await paymentRatelimit.limit(getIp(req));
+  if (!success) return tooManyRequests();
+
   const cookieStore = cookies();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

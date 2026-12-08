@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { emailRatelimit, getIp, tooManyRequests } from '../../../lib/ratelimit';
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const FROM_EMAIL = 'blino <powiadomienia@blino.pl>';
@@ -16,6 +17,10 @@ async function sendEmail(to: string, subject: string, html: string) {
 }
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 10 requests per minute per IP
+  const { success } = await emailRatelimit.limit(getIp(req));
+  if (!success) return tooManyRequests();
+
   const { type, data } = await req.json();
 
   if (!RESEND_API_KEY) {
