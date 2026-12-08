@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../lib/supabase-client';
-import { BlinoLogo } from '../components/BlinoLogo';
 
 const RATE = 65;
 const MIN_DATE = () => {
@@ -338,6 +337,9 @@ export default function LandingPage() {
   const [hours, setHours] = useState(2);
   const [showHints, setShowHints] = useState(false);
   const [recurring, setRecurring] = useState<'none'|'weekly'|'biweekly'>('none');
+  const [sqm, setSqm] = useState(50);
+  const [airbnbReqs, setAirbnbReqs] = useState<string[]>([]);
+  const [showServiceInfo, setShowServiceInfo] = useState(false);
   const [service, setService] = useState('standard');
   const [city, setCity] = useState('');
   const [district, setDistrict] = useState('');
@@ -359,6 +361,25 @@ export default function LandingPage() {
 
   const discount = recurring === 'weekly' ? 0.10 : recurring === 'biweekly' ? 0.05 : 0;
   const price = Math.round(hours * RATE * (1 - discount));
+  const cleanersNeeded = service === 'move' ? (sqm <= 40 ? 1 : sqm <= 80 ? 2 : sqm <= 120 ? 3 : 4) : 1;
+
+  const AIRBNB_REQS = [
+    'Zmiana pościeli i poszewek',
+    'Mycie naczyń / zmywarka',
+    'Uzupełnienie środków czystości',
+    'Uzupełnienie papieru toaletowego',
+    'Wyrzucenie śmieci',
+    'Czyszczenie lodówki z pozostałości',
+    'Złożenie ręczników (origami)',
+    'Sprawdzenie i zgłoszenie uszkodzeń',
+  ];
+
+  const SERVICE_INFO = {
+    standard: { title: 'Sprzątanie standardowe', desc: 'Odkurzanie, mycie podłóg, czyszczenie łazienki i kuchni, wycieranie kurzu. Idealne do regularnego utrzymania porządku.', time: '2–4h', best: 'Co tydzień lub co 2 tygodnie' },
+    deep:     { title: 'Sprzątanie głębokie', desc: 'Wszystko co w standardowym + mycie okien, kafelków, sprzętu AGD wewnątrz, szaf, listew. Dokładny reset mieszkania.', time: '4–8h', best: 'Co kilka miesięcy lub sezonowo' },
+    airbnb:   { title: 'Sprzątanie Airbnb', desc: 'Szybki turnaround między gośćmi. Zmiana pościeli, uzupełnienie środków, przygotowanie mieszkania na nowych gości.', time: '1.5–3h', best: 'Po każdym wymeldowaniu' },
+    move:     { title: 'Sprzątanie po przeprowadzce', desc: 'Generalne czyszczenie pustego lub nowego mieszkania. Mycie wszystkich powierzchni, szaf, sprzętów, okien.', time: '4–10h', best: 'Jednorazowo przy przeprowadzce' },
+  };
 
   const services = [
     { id: 'standard', emoji: '🧹', label: 'Standardowe' },
@@ -446,7 +467,7 @@ export default function LandingPage() {
           </div>
 
           <div className="text-center mb-6">
-            <div className="flex justify-center mb-1"><BlinoLogo /></div>
+            <div className="flex justify-center mb-1"><span className="font-black text-[#13274F] text-xl tracking-tight">Blino</span></div>
             <p className="text-slate-500 text-sm">{t.authTitle(authMode)}</p>
           </div>
 
@@ -510,7 +531,7 @@ export default function LandingPage() {
       {/* NAV */}
       <nav className="sticky top-0 z-50 bg-[#13274F] border-b border-[#0d1f3c]">
         <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
-          <BlinoLogo light />
+          <span className="font-black text-white text-xl tracking-tight">Blino</span>
           <div className="flex items-center gap-4">
             <LangBar />
             <a href="tel:+48000000000" className="hidden sm:flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition-colors">
@@ -606,7 +627,30 @@ export default function LandingPage() {
 
             {/* Typ sprzątania */}
             <div className="mb-5">
-              <label className="block text-sm font-medium text-slate-700 mb-2">{t.serviceLabel}</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-medium text-slate-700">{t.serviceLabel}</label>
+                <button type="button" onClick={() => setShowServiceInfo(v => !v)} className="text-xs text-slate-400 hover:text-[#0E9E7A] transition-colors flex items-center gap-1 underline underline-offset-2">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                  czym się różnią?
+                </button>
+              </div>
+
+              {/* Service explainer panel */}
+              {showServiceInfo && (
+                <div className="mb-3 bg-slate-50 rounded-xl border border-slate-100 overflow-hidden">
+                  <div className="grid grid-cols-2 divide-x divide-y divide-slate-100">
+                    {Object.entries(SERVICE_INFO).map(([id, info]) => (
+                      <div key={id} onClick={() => { setService(id); setShowServiceInfo(false); }}
+                        className={`p-3 cursor-pointer hover:bg-[#EDF6FF] transition-colors ${service === id ? 'bg-[#EDF6FF]' : ''}`}>
+                        <div className="text-xs font-bold text-[#13274F] mb-0.5">{info.title}</div>
+                        <div className="text-xs text-slate-500 leading-relaxed mb-1.5">{info.desc}</div>
+                        <div className="text-xs text-[#0E9E7A] font-semibold">⏱ {info.time}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2">
                 {services.map(s => (
                   <button
@@ -623,6 +667,54 @@ export default function LandingPage() {
                 ))}
               </div>
             </div>
+
+            {/* Airbnb requirements dropdown */}
+            {service === 'airbnb' && (
+              <div className="mb-5 bg-[#EDF6FF] rounded-xl border border-[#0E9E7A]/20 p-4">
+                <div className="text-sm font-semibold text-[#13274F] mb-2 flex items-center gap-2">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                  Wymagania właściciela
+                </div>
+                <p className="text-xs text-slate-500 mb-3">Zaznacz co ma zrobić sprzątaczka:</p>
+                <div className="space-y-2">
+                  {AIRBNB_REQS.map(req => (
+                    <label key={req} className="flex items-center gap-2.5 cursor-pointer group">
+                      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-all shrink-0 ${airbnbReqs.includes(req) ? 'bg-[#0E9E7A] border-[#0E9E7A]' : 'border-slate-300 group-hover:border-[#0E9E7A]'}`}
+                        onClick={() => setAirbnbReqs(v => v.includes(req) ? v.filter(r => r !== req) : [...v, req])}>
+                        {airbnbReqs.includes(req) && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+                      </div>
+                      <span className="text-sm text-slate-600">{req}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Move-out size slider */}
+            {service === 'move' && (
+              <div className="mb-5 bg-[#EDF6FF] rounded-xl border border-[#0E9E7A]/20 p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="text-sm font-semibold text-[#13274F] flex items-center gap-2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                    Wielkość mieszkania
+                  </div>
+                  <span className="text-sm font-black text-[#0E9E7A]">{sqm} m²</span>
+                </div>
+                <input type="range" min={20} max={200} step={5} value={sqm}
+                  onChange={e => setSqm(Number(e.target.value))}
+                  className="w-full h-2 rounded-full appearance-none cursor-pointer mb-3"
+                  style={{ background: `linear-gradient(to right, #0E9E7A ${(sqm-20)/180*100}%, #cbd5e1 ${(sqm-20)/180*100}%)`, accentColor: '#0E9E7A' }}
+                />
+                <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
+                  <span>20 m²</span><span>100 m²</span><span>200 m²</span>
+                </div>
+                <div className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold ${cleanersNeeded === 1 ? 'bg-white text-slate-700' : 'bg-white text-[#13274F]'}`}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  {cleanersNeeded === 1 ? '1 sprzątaczka wystarczy' : `Rekomendujemy ${cleanersNeeded} sprzątaczki`}
+                  <span className="ml-auto text-xs text-slate-400 font-normal">{sqm <= 40 ? 'do 40 m²' : sqm <= 80 ? '41–80 m²' : sqm <= 120 ? '81–120 m²' : 'powyżej 120 m²'}</span>
+                </div>
+              </div>
+            )}
 
             {/* Data i godzina */}
             <div className="grid grid-cols-2 gap-3 mb-5">
@@ -785,7 +877,7 @@ export default function LandingPage() {
       {/* FOOTER */}
       <footer className="border-t border-slate-100 py-8 pb-28 lg:pb-8">
         <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-400">
-          <BlinoLogo />
+          <span className="font-black text-[#13274F] text-xl tracking-tight">Blino</span>
           <div className="flex items-center gap-6">
             <Link href="/regulamin" className="hover:text-slate-600 transition-colors">Regulamin</Link>
             <Link href="/polityka-prywatnosci" className="hover:text-slate-600 transition-colors">Polityka prywatności</Link>
