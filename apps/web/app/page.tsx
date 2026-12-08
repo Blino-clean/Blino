@@ -93,7 +93,7 @@ const T = {
     back: '← Back',
     proof: ['4.9/5 average cleaner rating','Verified professionals','Secure online payment (Przelewy24)'],
   },
-  ua: {
+  uk: {
     tagline: 'Прибирання на вимогу',
     headline1: 'Чиста квартира',
     headline2: 'без зайвого клопоту.',
@@ -132,6 +132,162 @@ const T = {
     back: '← Назад',
     proof: ['4.9/5 середня оцінка прибиральниць','Перевірені фахівці','Безпечна оплата онлайн (Przelewy24)'],
   },
+  ru: {
+    tagline: 'Уборка по запросу',
+    headline1: 'Чистая квартира',
+    headline2: 'без лишних хлопот.',
+    sub: 'Проверенные уборщицы, удобное расписание.',
+    login: 'Войти',
+    orderTitle: 'Заказать уборку',
+    serviceLabel: 'Тип уборки',
+    services: ['Стандартная','Генеральная','Airbnb','После переезда'],
+    dateLabel: 'Дата',
+    timeLabel: 'Время',
+    timePlaceholder: 'Выберите',
+    hoursLabel: 'Количество часов',
+    cityLabel: 'Город / район',
+    cityPlaceholder: 'напр. Варшава, центр',
+    cta: (p: number) => `Заказать за ${p} zł →`,
+    note: 'Оплата после подтверждения · Безопасно через Przelewy24',
+    how: 'Как это работает?',
+    steps: [
+      { t: 'Выберите время', d: 'Укажите дату, время и сколько часов нужно.' },
+      { t: 'Создайте аккаунт', d: 'Регистрация за 30 секунд. Можно выбрать конкретную уборщицу.' },
+      { t: 'Готово!', d: 'Уборщица приедет вовремя. Оцените работу после завершения.' },
+    ],
+    stepLabel: 'Шаг',
+    err: 'Заполните дату, время и город.',
+    authTitle: (m: string) => `Последний шаг — ${m === 'register' ? 'создайте аккаунт' : 'войдите'}`,
+    yourOrder: 'Ваш заказ',
+    newAccount: 'Новый аккаунт',
+    haveAccount: 'У меня есть аккаунт',
+    nameLabel: 'Имя и фамилия',
+    namePlaceholder: 'Анна Иванова',
+    emailLabel: 'E-mail',
+    emailPlaceholder: 'anna@example.com',
+    passLabel: 'Пароль',
+    authCta: (m: string) => m === 'register' ? 'Создать аккаунт и заказать →' : 'Войти и заказать →',
+    loading: 'Подождите...',
+    back: '← Назад',
+    proof: ['4.9/5 средняя оценка','Проверенные специалисты','Безопасная оплата (Przelewy24)'],
+  },
+  de: {
+    tagline: 'Reinigung auf Abruf',
+    headline1: 'Saubere Wohnung,',
+    headline2: 'kein Stress.',
+    sub: 'Geprüfte Reinigungskräfte, flexible Termine.',
+    login: 'Anmelden',
+    orderTitle: 'Reinigung buchen',
+    serviceLabel: 'Art der Reinigung',
+    services: ['Standard','Grundreinigung','Airbnb','Umzug'],
+    dateLabel: 'Datum',
+    timeLabel: 'Uhrzeit',
+    timePlaceholder: 'Auswählen',
+    hoursLabel: 'Stunden',
+    cityLabel: 'Stadt / Bezirk',
+    cityPlaceholder: 'z.B. Warschau, Zentrum',
+    cta: (p: number) => `Buchen für ${p} zł →`,
+    note: 'Zahlung nach Bestätigung · Sicher via Przelewy24',
+    how: 'Wie funktioniert es?',
+    steps: [
+      { t: 'Termin wählen', d: 'Datum, Uhrzeit und Stundenzahl angeben.' },
+      { t: 'Konto erstellen', d: 'Registrierung in 30 Sekunden. Reinigungskraft wählbar.' },
+      { t: 'Fertig!', d: 'Die Reinigungskraft kommt pünktlich. Bewertung nach Abschluss.' },
+    ],
+    stepLabel: 'Schritt',
+    err: 'Bitte Datum, Uhrzeit und Stadt ausfüllen.',
+    authTitle: (m: string) => `Letzter Schritt — ${m === 'register' ? 'Konto erstellen' : 'Anmelden'}`,
+    yourOrder: 'Ihre Buchung',
+    newAccount: 'Neues Konto',
+    haveAccount: 'Ich habe ein Konto',
+    nameLabel: 'Vor- und Nachname',
+    namePlaceholder: 'Anna Müller',
+    emailLabel: 'E-Mail',
+    emailPlaceholder: 'anna@example.de',
+    passLabel: 'Passwort',
+    authCta: (m: string) => m === 'register' ? 'Konto erstellen & buchen →' : 'Anmelden & buchen →',
+    loading: 'Moment...',
+    back: '← Zurück',
+    proof: ['4.9/5 Durchschnittsbewertung','Geprüfte Fachkräfte','Sichere Zahlung (Przelewy24)'],
+  },
+  es: {
+    tagline: 'Limpieza a demanda',
+    headline1: 'Casa limpia,',
+    headline2: 'sin estrés.',
+    sub: 'Limpiadoras verificadas, horarios flexibles.',
+    login: 'Iniciar sesión',
+    orderTitle: 'Pedir limpieza',
+    serviceLabel: 'Tipo de limpieza',
+    services: ['Estándar','Profunda','Airbnb','Mudanza'],
+    dateLabel: 'Fecha',
+    timeLabel: 'Hora',
+    timePlaceholder: 'Elegir',
+    hoursLabel: 'Horas',
+    cityLabel: 'Ciudad / barrio',
+    cityPlaceholder: 'ej. Varsovia, centro',
+    cta: (p: number) => `Pedir por ${p} zł →`,
+    note: 'Pago tras confirmación · Seguro con Przelewy24',
+    how: '¿Cómo funciona?',
+    steps: [
+      { t: 'Elige horario', d: 'Indica fecha, hora y cuántas horas necesitas.' },
+      { t: 'Crea tu cuenta', d: 'Registro en 30 segundos. Puedes elegir limpiadora.' },
+      { t: '¡Listo!', d: 'La limpiadora llegará a tiempo. Valora el trabajo al final.' },
+    ],
+    stepLabel: 'Paso',
+    err: 'Rellena fecha, hora y ciudad.',
+    authTitle: (m: string) => `Último paso — ${m === 'register' ? 'crear cuenta' : 'iniciar sesión'}`,
+    yourOrder: 'Tu pedido',
+    newAccount: 'Nueva cuenta',
+    haveAccount: 'Ya tengo cuenta',
+    nameLabel: 'Nombre completo',
+    namePlaceholder: 'Ana García',
+    emailLabel: 'E-mail',
+    emailPlaceholder: 'ana@example.es',
+    passLabel: 'Contraseña',
+    authCta: (m: string) => m === 'register' ? 'Crear cuenta y pedir →' : 'Entrar y pedir →',
+    loading: 'Un momento...',
+    back: '← Volver',
+    proof: ['4.9/5 valoración media','Profesionales verificadas','Pago seguro (Przelewy24)'],
+  },
+  fr: {
+    tagline: 'Nettoyage à la demande',
+    headline1: 'Appartement propre,',
+    headline2: 'sans stress.',
+    sub: 'Agents vérifiés, horaires flexibles.',
+    login: 'Se connecter',
+    orderTitle: 'Réserver un nettoyage',
+    serviceLabel: 'Type de nettoyage',
+    services: ['Standard','En profondeur','Airbnb','Déménagement'],
+    dateLabel: 'Date',
+    timeLabel: 'Heure',
+    timePlaceholder: 'Choisir',
+    hoursLabel: 'Heures',
+    cityLabel: 'Ville / quartier',
+    cityPlaceholder: 'ex. Varsovie, centre',
+    cta: (p: number) => `Réserver pour ${p} zł →`,
+    note: 'Paiement après confirmation · Sécurisé via Przelewy24',
+    how: 'Comment ça marche ?',
+    steps: [
+      { t: 'Choisir un créneau', d: "Indiquez date, heure et nombre d'heures." },
+      { t: 'Créer un compte', d: 'Inscription en 30 secondes. Choisissez votre agent.' },
+      { t: "C'est parti !", d: "L'agent arrive à l'heure. Notez le travail après." },
+    ],
+    stepLabel: 'Étape',
+    err: 'Veuillez remplir date, heure et ville.',
+    authTitle: (m: string) => `Dernière étape — ${m === 'register' ? 'créer un compte' : 'se connecter'}`,
+    yourOrder: 'Votre commande',
+    newAccount: 'Nouveau compte',
+    haveAccount: "J'ai déjà un compte",
+    nameLabel: 'Nom complet',
+    namePlaceholder: 'Anne Dupont',
+    emailLabel: 'E-mail',
+    emailPlaceholder: 'anne@example.fr',
+    passLabel: 'Mot de passe',
+    authCta: (m: string) => m === 'register' ? 'Créer un compte et réserver →' : 'Se connecter et réserver →',
+    loading: 'Un instant...',
+    back: '← Retour',
+    proof: ['4.9/5 note moyenne','Professionnels vérifiés','Paiement sécurisé (Przelewy24)'],
+  },
 } as const;
 
 const BlinoLogo = ({ light = false }: { light?: boolean }) => (
@@ -166,7 +322,7 @@ export default function LandingPage() {
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [lang, setLang] = useState<'pl'|'en'|'ua'>('pl');
+  const [lang, setLang] = useState<'pl'|'en'|'uk'|'ru'|'de'|'es'|'fr'>('pl');
 
   const price = hours * RATE;
 
@@ -210,26 +366,29 @@ export default function LandingPage() {
   }
 
   const t = T[lang];
-  const LANGS: { code: 'pl'|'en'|'ua'; label: string; flag: string }[] = [
+  const LANGS: { code: 'pl'|'en'|'uk'|'ru'|'de'|'es'|'fr'; label: string; flag: string }[] = [
     { code: 'pl', label: 'PL', flag: '🇵🇱' },
     { code: 'en', label: 'EN', flag: '🇬🇧' },
-    { code: 'ua', label: 'UA', flag: '🇺🇦' },
+    { code: 'uk', label: 'UA', flag: '🇺🇦' },
+    { code: 'ru', label: 'RU', flag: '🇷🇺' },
+    { code: 'de', label: 'DE', flag: '🇩🇪' },
+    { code: 'es', label: 'ES', flag: '🇪🇸' },
+    { code: 'fr', label: 'FR', flag: '🇫🇷' },
   ];
   const LangBar = () => (
-    <div className="flex items-center gap-1">
-      {LANGS.map(l => (
-        <button
-          key={l.code}
-          onClick={() => setLang(l.code)}
-          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition-all ${
-            lang === l.code
-              ? 'bg-[#0E9E7A] text-white'
-              : 'text-slate-500 hover:bg-slate-100'
-          }`}
-        >
-          <span>{l.flag}</span> {l.label}
-        </button>
-      ))}
+    <div className="relative">
+      <select
+        value={lang}
+        onChange={e => setLang(e.target.value as 'pl'|'en'|'uk'|'ru'|'de'|'es'|'fr')}
+        className="appearance-none pl-7 pr-6 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0E9E7A]"
+      >
+        {LANGS.map(l => (
+          <option key={l.code} value={l.code}>{l.flag} {l.label}</option>
+        ))}
+      </select>
+      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm">
+        {LANGS.find(l => l.code === lang)?.flag}
+      </span>
     </div>
   );
 
