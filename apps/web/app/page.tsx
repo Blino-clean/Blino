@@ -28,10 +28,13 @@ const T = {
     timeLabel: 'Godzina',
     timePlaceholder: 'Wybierz',
     hoursLabel: 'Liczba godzin',
+    hintLabel: 'Nie wiesz na ile zamówić?',
     hoursHint: ['Kawalerka','1 sypialnia','2 sypialnie','3 sypialnie','4+ sypialni'],
     hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Miasto / dzielnica',
-    cityPlaceholder: 'np. Katowice, Śródmieście',
+    cityPlaceholder: 'Wybierz miasto',
+    districtLabel: 'Dzielnica',
+    districtPlaceholder: 'Wybierz dzielnicę',
     cta: (p: number) => `Zamów za ${p} zł →`,
     note: 'Płatność po potwierdzeniu · Bezpieczne Przelewy24',
     how: 'Jak to działa?',
@@ -69,10 +72,13 @@ const T = {
     timeLabel: 'Time',
     timePlaceholder: 'Pick time',
     hoursLabel: 'Hours',
+    hintLabel: 'Not sure how many hours?',
     hoursHint: ['Studio','1 bedroom','2 bedrooms','3 bedrooms','4+ bedrooms'],
     hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'City / district',
-    cityPlaceholder: 'e.g. Katowice, Centre',
+    cityPlaceholder: 'Select city',
+    districtLabel: 'District',
+    districtPlaceholder: 'Select district',
     cta: (p: number) => `Book for ${p} zł →`,
     note: 'Payment on confirmation · Secure Przelewy24',
     how: 'How it works',
@@ -110,10 +116,13 @@ const T = {
     timeLabel: 'Час',
     timePlaceholder: 'Оберіть',
     hoursLabel: 'Кількість годин',
+    hintLabel: 'Не знаєте скільки часу?',
     hoursHint: ['Студія','1 кімната','2 кімнати','3 кімнати','4+ кімнати'],
     hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Місто / район',
-    cityPlaceholder: 'напр. Катовіце, центр',
+    cityPlaceholder: 'Оберіть місто',
+    districtLabel: 'Район',
+    districtPlaceholder: 'Оберіть район',
     cta: (p: number) => `Замовити за ${p} zł →`,
     note: 'Оплата після підтвердження · Безпечно через Przelewy24',
     how: 'Як це працює?',
@@ -151,10 +160,13 @@ const T = {
     timeLabel: 'Время',
     timePlaceholder: 'Выберите',
     hoursLabel: 'Количество часов',
+    hintLabel: 'Не знаете сколько часов?',
     hoursHint: ['Студия','1 комната','2 комнаты','3 комнаты','4+ комнаты'],
     hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Город / район',
     cityPlaceholder: 'напр. Варшава, центр',
+    districtLabel: 'Район',
+    districtPlaceholder: 'Выберите район',
     cta: (p: number) => `Заказать за ${p} zł →`,
     note: 'Оплата после подтверждения · Безопасно через Przelewy24',
     how: 'Как это работает?',
@@ -192,10 +204,13 @@ const T = {
     timeLabel: 'Uhrzeit',
     timePlaceholder: 'Auswählen',
     hoursLabel: 'Stunden',
+    hintLabel: 'Wie viele Stunden brauche ich?',
     hoursHint: ['Studio','1 Zimmer','2 Zimmer','3 Zimmer','4+ Zimmer'],
     hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Stadt / Bezirk',
     cityPlaceholder: 'z.B. Warschau, Zentrum',
+    districtLabel: 'Stadtteil',
+    districtPlaceholder: 'Stadtteil wählen',
     cta: (p: number) => `Buchen für ${p} zł →`,
     note: 'Zahlung nach Bestätigung · Sicher via Przelewy24',
     how: 'Wie funktioniert es?',
@@ -233,10 +248,13 @@ const T = {
     timeLabel: 'Hora',
     timePlaceholder: 'Elegir',
     hoursLabel: 'Horas',
+    hintLabel: '¿No sabes cuántas horas pedir?',
     hoursHint: ['Estudio','1 habitación','2 habitaciones','3 habitaciones','4+ habitaciones'],
     hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Ciudad / barrio',
     cityPlaceholder: 'ej. Varsovia, centro',
+    districtLabel: 'Barrio',
+    districtPlaceholder: 'Elegir barrio',
     cta: (p: number) => `Pedir por ${p} zł →`,
     note: 'Pago tras confirmación · Seguro con Przelewy24',
     how: '¿Cómo funciona?',
@@ -274,10 +292,13 @@ const T = {
     timeLabel: 'Heure',
     timePlaceholder: 'Choisir',
     hoursLabel: 'Heures',
+    hintLabel: 'Pas sûr du nombre d\'heures ?',
     hoursHint: ['Studio','1 pièce','2 pièces','3 pièces','4+ pièces'],
     hoursHintH: [1, 2, 3, 4, 5],
     cityLabel: 'Ville / quartier',
     cityPlaceholder: 'ex. Varsovie, centre',
+    districtLabel: 'Quartier',
+    districtPlaceholder: 'Choisir quartier',
     cta: (p: number) => `Réserver pour ${p} zł →`,
     note: 'Paiement après confirmation · Sécurisé via Przelewy24',
     how: 'Comment ça marche ?',
@@ -325,8 +346,19 @@ export default function LandingPage() {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [hours, setHours] = useState(2);
+  const [showHints, setShowHints] = useState(false);
   const [service, setService] = useState('standard');
   const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
+
+  const CITIES_DATA: Record<string, string[]> = {
+    'Warszawa': ['Śródmieście','Mokotów','Ursynów','Wilanów','Wola','Żoliborz','Praga Północ','Praga Południe','Targówek','Bielany','Bemowo','Ochota','Włochy','Ursus','Wawer'],
+    'Kraków': ['Stare Miasto','Kazimierz','Podgórze','Nowa Huta','Krowodrza','Bronowice','Prądnik Biały','Prądnik Czerwony','Mistrzejowice','Bieńczyce','Czyżyny','Łagiewniki','Dębniki','Zwierzyniec'],
+    'Katowice': ['Śródmieście','Koszutka','Brynów','Ligota','Piotrowice','Panewniki','Załęże','Bogucice','Dąb','Wełnowiec','Józefowiec','Zawodzie','Giszowiec','Nikiszowiec','Murcki','Kostuchna','Podlesie','Ochojec'],
+    'Wrocław': ['Stare Miasto','Śródmieście','Krzyki','Fabryczna','Psie Pole','Nowy Dwór','Grabiszyn','Gajowice','Borek'],
+    'Poznań': ['Stare Miasto','Nowe Miasto','Grunwald','Wilda','Jeżyce','Piątkowo','Winogrady','Rataje'],
+  };
+  const CITIES_LIST = Object.keys(CITIES_DATA);
 
   // Auth
   const [bookStep, setBookStep] = useState<BookStep>('form');
@@ -362,7 +394,7 @@ export default function LandingPage() {
     setError('');
 
     // Zapisz dane rezerwacji w sessionStorage żeby przekazać po logowaniu
-    sessionStorage.setItem('pending_booking', JSON.stringify({ date, time, hours, service, city }));
+    sessionStorage.setItem('pending_booking', JSON.stringify({ date, time, hours, service, city: `${city}, ${district}` }));
 
     if (authMode === 'register') {
       const { error: signUpErr } = await supabase.auth.signUp({
@@ -394,15 +426,13 @@ export default function LandingPage() {
       <select
         value={lang}
         onChange={e => setLang(e.target.value as 'pl'|'en'|'uk'|'ru'|'de'|'es'|'fr')}
-        className="appearance-none pl-7 pr-6 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0E9E7A]"
+        className="appearance-none px-3 pr-7 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 cursor-pointer hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0E9E7A]"
       >
         {LANGS.map(l => (
           <option key={l.code} value={l.code}>{l.flag} {l.label}</option>
         ))}
       </select>
-      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm">
-        {LANGS.find(l => l.code === lang)?.flag}
-      </span>
+      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs">▾</span>
     </div>
   );
 
@@ -603,34 +633,60 @@ export default function LandingPage() {
                   <span key={h} className={`text-xs font-semibold ${hours === h ? 'text-[#0E9E7A]' : 'text-slate-300'}`}>{h}</span>
                 ))}
               </div>
-              {/* Wskazówki */}
-              <div className="bg-slate-50 rounded-xl px-3 py-2.5 border border-slate-100">
-                <p className="text-xs text-slate-400 mb-1.5 font-medium">💡 orientacyjnie:</p>
-                <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  {t.hoursHint.map((label, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setHours(t.hoursHintH[i])}
-                      className={`text-xs transition-colors ${hours === t.hoursHintH[i] ? 'text-[#0E9E7A] font-bold' : 'text-slate-500 hover:text-[#0E9E7A]'}`}
-                    >
-                      {t.hoursHintH[i]}h — {label}
-                    </button>
-                  ))}
-                </div>
+              {/* Wskazówki — toggle */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowHints(v => !v)}
+                  className="text-xs text-slate-400 hover:text-[#0E9E7A] transition-colors underline underline-offset-2 mt-1"
+                >
+                  {t.hintLabel}
+                </button>
+                {showHints && (
+                  <div className="mt-2 bg-slate-50 rounded-xl px-3 py-2.5 border border-slate-100">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {t.hoursHint.map((label, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => { setHours(t.hoursHintH[i]); setShowHints(false); }}
+                          className={`text-xs transition-colors ${hours === t.hoursHintH[i] ? 'text-[#0E9E7A] font-bold' : 'text-slate-500 hover:text-[#0E9E7A]'}`}
+                        >
+                          {t.hoursHintH[i]}h — {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Miasto */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.cityLabel}</label>
-              <input
-                type="text"
-                value={city}
-                onChange={e => setCity(e.target.value)}
-                placeholder={t.cityPlaceholder}
-                className="input-field"
-              />
+            {/* Miasto + dzielnica */}
+            <div className="mb-6 flex gap-3">
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.cityLabel}</label>
+                <select
+                  value={city}
+                  onChange={e => { setCity(e.target.value); setDistrict(''); }}
+                  className="input-field"
+                >
+                  <option value="">{t.cityPlaceholder}</option>
+                  {CITIES_LIST.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              {city && (
+                <div className="flex-1">
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.districtLabel}</label>
+                  <select
+                    value={district}
+                    onChange={e => setDistrict(e.target.value)}
+                    className="input-field"
+                  >
+                    <option value="">{t.districtPlaceholder}</option>
+                    {(CITIES_DATA[city] ?? []).map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* CTA */}
