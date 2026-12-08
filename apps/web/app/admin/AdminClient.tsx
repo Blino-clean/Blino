@@ -122,7 +122,7 @@ export default function AdminClient({
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <BlinoLogo size="sm" />
+            <span className="font-black text-[#13274F] text-lg tracking-tight">Blino</span>
             <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-semibold">
               {profile?.role === 'owner' ? 'Owner' : 'Manager'}
             </span>
