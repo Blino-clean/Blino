@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
-import { BlinoLogo } from '../../components/BlinoLogo';
+
 
 export default function LoginPage() {
   const router = useRouter();
@@ -37,7 +37,11 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="flex justify-center mb-2"><BlinoLogo size="lg" /></div>
+          <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#0E9E7A] transition-colors mb-4">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            Wróć na stronę główną
+          </Link>
+          <div className="font-black text-[#13274F] text-3xl tracking-tight mb-1">Blino</div>
           <p className="text-slate-500 mt-1 text-sm">{t('login_subtitle')}</p>
           <div className="mt-3 flex justify-center">
             <LangSwitcher />
