@@ -135,7 +135,7 @@ const T = {
 } as const;
 
 const BlinoLogo = ({ light = false }: { light?: boolean }) => (
-  <svg viewBox="0 0 280 72" width="154" height="40" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox="0 0 280 72" width="196" height="51" xmlns="http://www.w3.org/2000/svg">
     <rect x="0" y="0" width="56" height="56" rx="14" fill="#13274F"/>
     <rect x="11" y="8" width="11" height="40" rx="3.5" fill="#FFFFFF"/>
     <path d="M22 8 Q42 8 42 19 Q42 28 22 28 Z" fill="#FFFFFF"/>
@@ -345,7 +345,7 @@ export default function LandingPage() {
             </h1>
             <p className="text-lg text-slate-500 mb-8 leading-relaxed">
               {t.sub}<br />
-              <strong className="text-slate-700">110 zł/h</strong> · bez ukrytych kosztów.
+              <strong className="text-slate-700">{RATE} zł/h</strong> · bez ukrytych kosztów.
             </p>
 
             {/* Social proof */}
