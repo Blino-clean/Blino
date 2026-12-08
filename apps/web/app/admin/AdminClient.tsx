@@ -24,6 +24,7 @@ type Cleaner = {
   full_name: string;
   phone: string;
   city: string;
+  cities: string[];
   is_active: boolean;
   created_at: string;
 };
@@ -489,6 +490,13 @@ function FinRow({ label, value, color = 'text-slate-800', bold = false }: {
   );
 }
 
+const POLISH_CITIES = [
+  'Katowice','Kraków','Warszawa','Wrocław','Poznań','Gdańsk','Łódź','Szczecin',
+  'Bydgoszcz','Lublin','Białystok','Gdynia','Częstochowa','Radom','Sosnowiec',
+  'Toruń','Kielce','Rzeszów','Gliwice','Zabrze','Bytom','Olsztyn','Bielsko-Biała',
+  'Ruda Śląska','Rybnik','Tychy','Opole','Dąbrowa Górnicza','Płock','Elbląg',
+];
+
 function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
   cleaner: Cleaner;
   bookings: Booking[];
@@ -496,6 +504,9 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
   onRefresh: () => void;
 }) {
   const [toggling, setToggling] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [cities, setCities] = useState<string[]>(cleaner.cities ?? []);
+  const [savingCities, setSavingCities] = useState(false);
   const count = bookings.filter(b => b.cleaner?.id === cleaner.id).length;
 
   async function toggleActive() {
@@ -505,36 +516,84 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
     onRefresh();
   }
 
+  async function saveCities() {
+    setSavingCities(true);
+    await supabase.from('profiles').update({ cities }).eq('id', cleaner.id);
+    setSavingCities(false);
+    onRefresh();
+  }
+
+  function toggleCity(city: string) {
+    setCities(prev => prev.includes(city) ? prev.filter(c => c !== city) : [...prev, city]);
+  }
+
   return (
-    <div className={`card p-4 flex items-center justify-between ${!cleaner.is_active ? 'opacity-60' : ''}`}>
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-green-100 text-green-700 font-bold flex items-center justify-center">
-          {cleaner.full_name[0]}
+    <div className={`card overflow-hidden ${!cleaner.is_active ? 'opacity-60' : ''}`}>
+      <div className="p-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-green-100 text-green-700 font-bold flex items-center justify-center">
+            {cleaner.full_name[0]}
+          </div>
+          <div>
+            <p className="font-semibold text-slate-800 text-sm">{cleaner.full_name}</p>
+            <p className="text-xs text-slate-400">
+              {count} zleceń · od {new Date(cleaner.created_at).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}
+            </p>
+            {cleaner.phone && (
+              <a href={`tel:${cleaner.phone}`} className="text-xs text-blue-500">{cleaner.phone}</a>
+            )}
+            {cities.length > 0 && (
+              <p className="text-xs text-slate-400 mt-0.5">🏙 {cities.join(', ')}</p>
+            )}
+          </div>
         </div>
-        <div>
-          <p className="font-semibold text-slate-800 text-sm">{cleaner.full_name}</p>
-          <p className="text-xs text-slate-400">
-            {cleaner.city && `${cleaner.city} · `}
-            {count} zleceń ·{' '}
-            od {new Date(cleaner.created_at).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}
-          </p>
-          {cleaner.phone && (
-            <a href={`tel:${cleaner.phone}`} className="text-xs text-blue-500">{cleaner.phone}</a>
-          )}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setExpanded(e => !e)}
+            className="text-xs text-blue-600 font-medium border border-blue-200 px-2.5 py-1.5 rounded-lg hover:bg-blue-50"
+          >
+            {expanded ? 'Zwiń' : 'Edytuj'}
+          </button>
+          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${cleaner.is_active ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
+            {cleaner.is_active ? 'Aktywna' : 'Nieaktywna'}
+          </span>
+          <button
+            onClick={toggleActive}
+            disabled={toggling}
+            className="text-xs text-slate-500 hover:text-slate-700 font-medium border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+          >
+            {cleaner.is_active ? 'Dezaktywuj' : 'Aktywuj'}
+          </button>
         </div>
       </div>
-      <div className="flex items-center gap-3">
-        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${cleaner.is_active ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
-          {cleaner.is_active ? 'Aktywna' : 'Nieaktywna'}
-        </span>
-        <button
-          onClick={toggleActive}
-          disabled={toggling}
-          className="text-xs text-slate-500 hover:text-slate-700 font-medium border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 disabled:opacity-50"
-        >
-          {cleaner.is_active ? 'Dezaktywuj' : 'Aktywuj'}
-        </button>
-      </div>
+
+      {expanded && (
+        <div className="border-t border-slate-100 p-4 bg-slate-50">
+          <p className="text-xs font-semibold text-slate-600 mb-2">Obsługiwane miasta</p>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {POLISH_CITIES.map(city => (
+              <button
+                key={city}
+                onClick={() => toggleCity(city)}
+                className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${
+                  cities.includes(city)
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
+                }`}
+              >
+                {city}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={saveCities}
+            disabled={savingCities}
+            className="btn-primary text-sm py-2 disabled:opacity-50"
+          >
+            {savingCities ? 'Zapisywanie...' : 'Zapisz miasta'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

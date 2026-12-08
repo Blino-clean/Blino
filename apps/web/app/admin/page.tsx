@@ -16,6 +16,15 @@ export default async function AdminPage() {
   let profile = null;
 
   try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) redirect('/login');
+    const { data: profileData } = await supabase
+      .from('profiles').select('id, full_name, role').eq('id', user.id).single();
+    if (!profileData || !['manager', 'owner'].includes(profileData.role)) redirect('/dashboard');
+    profile = profileData;
+  } catch { redirect('/login'); }
+
+  try {
     const { data } = await supabase.from('bookings').select('*, client:profiles!bookings_client_id_fkey(id,full_name,phone), cleaner:profiles!bookings_cleaner_id_fkey(id,full_name)').order('created_at', { ascending: false }).limit(50);
     bookings = data || [];
   } catch {}
