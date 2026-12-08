@@ -16,7 +16,7 @@ type BookStep = 'form' | 'auth' | 'done';
 
 const T = {
   pl: {
-    tagline: 'Katowice i okolice',
+    tagline: 'Sprzątanie na żądanie',
     headline1: 'Czyste mieszkanie',
     headline2: 'bez stresu.',
     sub: 'Sprawdzone sprzątaczki, elastyczne terminy.',
@@ -55,7 +55,7 @@ const T = {
     proof: ['4.9/5 średnia ocen sprzątaczek','Weryfikowane specjalistki','Bezpieczna płatność online (Przelewy24)'],
   },
   en: {
-    tagline: 'Katowice & surroundings',
+    tagline: 'Cleaning on demand',
     headline1: 'Clean home,',
     headline2: 'zero stress.',
     sub: 'Vetted cleaners, flexible scheduling.',
@@ -94,7 +94,7 @@ const T = {
     proof: ['4.9/5 average cleaner rating','Verified professionals','Secure online payment (Przelewy24)'],
   },
   ua: {
-    tagline: 'Катовіце та околиці',
+    tagline: 'Прибирання на вимогу',
     headline1: 'Чиста квартира',
     headline2: 'без зайвого клопоту.',
     sub: 'Перевірені прибиральниці, зручний графік.',
@@ -135,7 +135,7 @@ const T = {
 } as const;
 
 const BlinoLogo = ({ light = false }: { light?: boolean }) => (
-  <svg viewBox="0 0 280 72" width="112" height="29" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox="0 0 280 72" width="154" height="40" xmlns="http://www.w3.org/2000/svg">
     <rect x="0" y="0" width="56" height="56" rx="14" fill="#13274F"/>
     <rect x="11" y="8" width="11" height="40" rx="3.5" fill="#FFFFFF"/>
     <path d="M22 8 Q42 8 42 19 Q42 28 22 28 Z" fill="#FFFFFF"/>
