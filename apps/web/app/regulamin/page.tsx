@@ -42,7 +42,7 @@ export default function ReguaminPage() {
         <p>4. blino zastrzega sobie prawo do anulowania rezerwacji w przypadku braku dostępności Sprzątaczki, informując Użytkownika niezwłocznie.</p>
 
         <h2>§5. Płatności</h2>
-        <p>1. Ceny usług podane są w złotych polskich (PLN) i zawierają podatek VAT.</p>
+        <p>1. Ceny usług podane są w złotych polskich (PLN) i są cenami brutto.</p>
         <p>2. Płatność realizowana jest z góry, przed wykonaniem usługi.</p>
         <p>3. Obsługę płatności zapewnia zewnętrzny operator płatności (Przelewy24).</p>
         <p>4. blino nie przechowuje danych kart płatniczych Użytkowników.</p>
@@ -52,8 +52,14 @@ export default function ReguaminPage() {
         <p>2. Anulowanie w ciągu 12 godzin od usługi może skutkować potrąceniem opłaty manipulacyjnej w wysokości 50% ceny usługi.</p>
         <p>3. Zmiany rezerwacji można dokonać w panelu klienta lub kontaktując się z blino.</p>
 
+        <h2>§6a. Prawo odstąpienia od umowy</h2>
+        <p>1. Użytkownik będący konsumentem ma prawo odstąpić od umowy zawartej na odległość w terminie 14 dni bez podania przyczyny.</p>
+        <p>2. Prawo odstąpienia wygasa, jeżeli blino wykonało usługę w pełni za wyraźną, uprzednią zgodą Użytkownika, który przed rozpoczęciem świadczenia przyjął do wiadomości, że po wykonaniu usługi utraci prawo do odstąpienia (art. 38 ust. 1 pkt 1 ustawy o prawach konsumenta z dnia 30 maja 2014 r.).</p>
+        <p>3. Potwierdzenie zgody, o której mowa w ust. 2, następuje poprzez zaznaczenie stosownego pola wyboru podczas składania zamówienia.</p>
+        <p>4. W przypadku braku zgody, o której mowa w ust. 2, termin na odstąpienie liczy się od dnia zawarcia umowy. Oświadczenie o odstąpieniu należy przesłać na adres: <strong>kontakt@blino.pl</strong></p>
+
         <h2>§7. Realizacja usługi</h2>
-        <p>1. Sprzątaczka ma obowiązek stawić się punktualnie pod wskazanym adresem.</p>
+        <p>1. Zespół sprzątający ma obowiązek stawić się punktualnie pod wskazanym adresem.</p>
         <p>2. Użytkownik zobowiązany jest do zapewnienia dostępu do lokalu w umówionym czasie.</p>
         <p>3. W przypadku braku dostępu do lokalu z winy Użytkownika, opłata za usługę nie jest zwracana.</p>
         <p>4. blino nie ponosi odpowiedzialności za rzeczy osobiste pozostawione bez należytego zabezpieczenia.</p>

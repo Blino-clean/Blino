@@ -73,11 +73,9 @@ export default function PolitykaPrywatnosci() {
         <h2>§7. Pliki cookies</h2>
         <p>Platforma wykorzystuje pliki cookies w celu:</p>
         <ul>
-          <li><strong>Niezbędne:</strong> utrzymanie sesji, bezpieczeństwo (nie wymagają zgody)</li>
-          <li><strong>Analityczne:</strong> analiza ruchu na stronie (wymagają zgody)</li>
-          <li><strong>Marketingowe:</strong> remarketinng, spersonalizowane reklamy (wymagają zgody)</li>
+          <li><strong>Niezbędne:</strong> utrzymanie sesji, bezpieczeństwo — nie wymagają zgody na podstawie art. 173 ust. 3 Prawa telekomunikacyjnego</li>
         </ul>
-        <p>Możesz zarządzać cookies w ustawieniach przeglądarki lub przez baner cookies na stronie.</p>
+        <p>Blino nie używa cookies analitycznych ani marketingowych. Możesz zarządzać cookies w ustawieniach przeglądarki.</p>
 
         <h2>§8. Bezpieczeństwo</h2>
         <p>Stosujemy techniczne i organizacyjne środki bezpieczeństwa, w tym szyfrowanie SSL, kontrolę dostępu i regularne audyty bezpieczeństwa.</p>

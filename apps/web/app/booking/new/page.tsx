@@ -62,6 +62,7 @@ function NewBookingPage() {
   const [cleanersLoading, setCleanersLoading] = useState(false);
   const [selectedCleanerId, setSelectedCleanerId] = useState(preferredCleanerIdFromUrl);
   const [district, setDistrict] = useState('');
+  const [withdrawalConsent, setWithdrawalConsent] = useState(false);
   // Inline formularz adresu dla nowych klientów
   const [addrForm, setAddrForm] = useState({ label: 'Dom', street: '', city: 'katowice', district: '', floor: '', access_notes: '' });
   const [addrSaving, setAddrSaving] = useState(false);
@@ -553,7 +554,20 @@ function NewBookingPage() {
               💳 {t('book_payment_info')}
             </div>
 
-            <button onClick={handleSubmit} disabled={loading} className="btn-primary">
+            {/* Zgoda na wykonanie usługi — art. 38 ust. 1 pkt 1 ustawy o prawach konsumenta */}
+            <label className="flex items-start gap-3 mb-4 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={withdrawalConsent}
+                onChange={e => setWithdrawalConsent(e.target.checked)}
+                className="mt-1 w-4 h-4 accent-[#0E9E7A] shrink-0"
+              />
+              <span className="text-xs text-slate-500 leading-relaxed">
+                Wyrażam zgodę na rozpoczęcie świadczenia usługi przed upływem 14-dniowego terminu na odstąpienie od umowy i przyjmuję do wiadomości, że po jej pełnym wykonaniu utracę prawo do odstąpienia (art. 38 ust. 1 pkt 1 ustawy o prawach konsumenta).
+              </span>
+            </label>
+
+            <button onClick={handleSubmit} disabled={loading || !withdrawalConsent} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
               {loading ? t('book_confirming') : t('book_confirm')}
             </button>
           </div>
