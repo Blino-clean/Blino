@@ -60,6 +60,7 @@ function NewBookingPage() {
   const [cleaners, setCleaners] = useState<any[]>([]);
   const [cleanersLoading, setCleanersLoading] = useState(false);
   const [selectedCleanerId, setSelectedCleanerId] = useState(preferredCleanerIdFromUrl);
+  const [district, setDistrict] = useState('');
 
   const todayDate = new Date();
   todayDate.setHours(0,0,0,0);
@@ -98,11 +99,13 @@ function NewBookingPage() {
 
   async function loadCleaners() {
     setCleanersLoading(true);
+    const addr = addresses.find(a => a.id === addressId);
     const { data } = await supabase
       .from('profiles')
-      .select('id, full_name, phone, avatar_url')
+      .select('id, full_name, phone, avatar_url, bio, rating, districts')
       .eq('role', 'cleaner')
-      .order('full_name');
+      .eq('is_active', true)
+      .order('rating', { ascending: false });
     setCleaners(data ?? []);
     setCleanersLoading(false);
   }
@@ -147,6 +150,7 @@ function NewBookingPage() {
       address_snapshot: addr ? {
         street: addr.street, city: addr.city,
         postal_code: addr.postal_code, floor: addr.floor,
+        district: district || null,
       } : {},
     });
 
@@ -264,7 +268,22 @@ function NewBookingPage() {
               </div>
             )}
             {addresses.length > 0 && (
-              <button onClick={() => setStep('datetime')} className="btn-primary mt-6">{t('book_next')}</button>
+              <div className="mt-5 space-y-4">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    {t('book_district_label')}
+                  </label>
+                  <input
+                    type="text"
+                    value={district}
+                    onChange={e => setDistrict(e.target.value)}
+                    placeholder={t('book_district_placeholder')}
+                    className="input-field text-sm"
+                  />
+                  <p className="text-xs text-slate-400 mt-1">{t('book_district_hint')}</p>
+                </div>
+                <button onClick={() => setStep('datetime')} className="btn-primary">{t('book_next')}</button>
+              </div>
             )}
           </div>
         )}
@@ -384,19 +403,40 @@ function NewBookingPage() {
 
                 {cleaners.length === 0 ? (
                   <p className="text-sm text-slate-400 text-center py-4">{t('book_no_cleaners')}</p>
-                ) : cleaners.map(c => (
-                  <button key={c.id} onClick={() => setSelectedCleanerId(c.id)}
-                    className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${selectedCleanerId === c.id ? 'ring-2 ring-blue-500' : ''}`}>
-                    <div className="w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold text-slate-600 flex-shrink-0 overflow-hidden">
-                      {c.avatar_url
-                        ? <img src={c.avatar_url} alt={c.full_name} className="w-full h-full object-cover" />
-                        : c.full_name?.[0]?.toUpperCase()}
+                ) : cleaners.map(cl => (
+                  <button key={cl.id} onClick={() => setSelectedCleanerId(cl.id)}
+                    className={`w-full card p-4 text-left transition-all ${selectedCleanerId === cl.id ? 'ring-2 ring-blue-500' : ''}`}>
+                    <div className="flex items-start gap-4">
+                      <div className="w-14 h-14 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold text-slate-600 flex-shrink-0 overflow-hidden">
+                        {cl.avatar_url
+                          ? <img src={cl.avatar_url} alt={cl.full_name} className="w-full h-full object-cover" />
+                          : cl.full_name?.[0]?.toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold text-slate-800">{cl.full_name}</p>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <span className="text-yellow-400 text-sm">★</span>
+                            <span className="text-sm font-bold text-slate-700">{cl.rating?.toFixed(1) ?? '5.0'}</span>
+                          </div>
+                        </div>
+                        {cl.bio && (
+                          <p className="text-sm text-slate-500 mt-1 leading-snug line-clamp-2">{cl.bio}</p>
+                        )}
+                        {cl.districts?.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {cl.districts.map((d: string) => (
+                              <span key={d} className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                district && d.toLowerCase() === district.toLowerCase()
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-slate-100 text-slate-500'
+                              }`}>{d}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      {selectedCleanerId === cl.id && <span className="text-blue-600 flex-shrink-0 mt-1">✓</span>}
                     </div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-slate-800">{c.full_name}</p>
-                      {c.phone && <p className="text-xs text-slate-500">{c.phone}</p>}
-                    </div>
-                    {selectedCleanerId === c.id && <span className="text-blue-600">✓</span>}
                   </button>
                 ))}
               </div>

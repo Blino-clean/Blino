@@ -25,6 +25,9 @@ type Cleaner = {
   phone: string;
   city: string;
   cities: string[];
+  districts: string[];
+  bio: string;
+  rating: number;
   is_active: boolean;
   created_at: string;
 };
@@ -490,12 +493,22 @@ function FinRow({ label, value, color = 'text-slate-800', bold = false }: {
   );
 }
 
-const POLISH_CITIES = [
-  'Katowice','Kraków','Warszawa','Wrocław','Poznań','Gdańsk','Łódź','Szczecin',
-  'Bydgoszcz','Lublin','Białystok','Gdynia','Częstochowa','Radom','Sosnowiec',
-  'Toruń','Kielce','Rzeszów','Gliwice','Zabrze','Bytom','Olsztyn','Bielsko-Biała',
-  'Ruda Śląska','Rybnik','Tychy','Opole','Dąbrowa Górnicza','Płock','Elbląg',
-];
+const POLISH_DISTRICTS: Record<string, string[]> = {
+  'Katowice': ['Śródmieście','Koszutka','Brynów','Ligota','Piotrowice','Panewniki','Załęże','Bogucice','Dąb','Wełnowiec','Józefowiec','Zawodzie','Giszowiec','Nikiszowiec','Murcki','Kostuchna','Zarzecze','Podlesie','Ochojec'],
+  'Kraków': ['Stare Miasto','Kazimierz','Podgórze','Nowa Huta','Krowodrza','Bronowice','Prądnik Biały','Prądnik Czerwony','Mistrzejowice','Bieńczyce','Czyżyny','Łagiewniki','Swoszowice','Dębniki','Zwierzyniec'],
+  'Warszawa': ['Śródmieście','Mokotów','Ursynów','Wilanów','Wola','Żoliborz','Praga Północ','Praga Południe','Targówek','Bielany','Bemowo','Ochota','Włochy','Ursus','Wawer'],
+  'Wrocław': ['Stare Miasto','Śródmieście','Krzyki','Fabryczna','Psie Pole','Nowy Dwór','Grabiszyn','Gajowice','Borek'],
+  'Poznań': ['Stare Miasto','Nowe Miasto','Grunwald','Wilda','Jeżyce','Piątkowo','Winogrady','Rataje'],
+};
+const DEFAULT_DISTRICTS = ['Centrum','Śródmieście','Północ','Południe','Wschód','Zachód'];
+
+function getDistricts(cleaner: Cleaner, cities: string[]) {
+  const all = new Set<string>();
+  cities.forEach(city => {
+    (POLISH_DISTRICTS[city] ?? DEFAULT_DISTRICTS).forEach(d => all.add(d));
+  });
+  return Array.from(all).sort();
+}
 
 function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
   cleaner: Cleaner;
@@ -506,8 +519,13 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
   const [toggling, setToggling] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [cities, setCities] = useState<string[]>(cleaner.cities ?? []);
-  const [savingCities, setSavingCities] = useState(false);
+  const [districts, setDistricts] = useState<string[]>(cleaner.districts ?? []);
+  const [bio, setBio] = useState(cleaner.bio ?? '');
+  const [rating, setRating] = useState(cleaner.rating ?? 5.0);
+  const [saving, setSaving] = useState(false);
   const count = bookings.filter(b => b.cleaner?.id === cleaner.id).length;
+
+  const availableDistricts = getDistricts(cleaner, cities);
 
   async function toggleActive() {
     setToggling(true);
@@ -516,81 +534,114 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
     onRefresh();
   }
 
-  async function saveCities() {
-    setSavingCities(true);
-    await supabase.from('profiles').update({ cities }).eq('id', cleaner.id);
-    setSavingCities(false);
+  async function saveProfile() {
+    setSaving(true);
+    await supabase.from('profiles').update({ cities, districts, bio, rating }).eq('id', cleaner.id);
+    setSaving(false);
     onRefresh();
   }
 
   function toggleCity(city: string) {
     setCities(prev => prev.includes(city) ? prev.filter(c => c !== city) : [...prev, city]);
   }
+  function toggleDistrict(d: string) {
+    setDistricts(prev => prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d]);
+  }
+
+  const CITIES = Object.keys(POLISH_DISTRICTS);
 
   return (
     <div className={`card overflow-hidden ${!cleaner.is_active ? 'opacity-60' : ''}`}>
-      <div className="p-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-green-100 text-green-700 font-bold flex items-center justify-center">
-            {cleaner.full_name[0]}
-          </div>
-          <div>
-            <p className="font-semibold text-slate-800 text-sm">{cleaner.full_name}</p>
-            <p className="text-xs text-slate-400">
-              {count} zleceń · od {new Date(cleaner.created_at).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}
-            </p>
-            {cleaner.phone && (
-              <a href={`tel:${cleaner.phone}`} className="text-xs text-blue-500">{cleaner.phone}</a>
-            )}
-            {cities.length > 0 && (
-              <p className="text-xs text-slate-400 mt-0.5">🏙 {cities.join(', ')}</p>
-            )}
-          </div>
+      <div className="p-4 flex items-start gap-3">
+        <div className="w-11 h-11 rounded-full bg-green-100 text-green-700 font-bold flex items-center justify-center flex-shrink-0 text-lg">
+          {cleaner.full_name[0]}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setExpanded(e => !e)}
-            className="text-xs text-blue-600 font-medium border border-blue-200 px-2.5 py-1.5 rounded-lg hover:bg-blue-50"
-          >
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="font-semibold text-slate-800 text-sm">{cleaner.full_name}</p>
+            <span className="text-yellow-400 text-xs">★ {cleaner.rating?.toFixed(1) ?? '5.0'}</span>
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cleaner.is_active ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
+              {cleaner.is_active ? 'Aktywna' : 'Nieaktywna'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {count} zleceń · od {new Date(cleaner.created_at).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}
+          </p>
+          {cleaner.phone && <a href={`tel:${cleaner.phone}`} className="text-xs text-blue-500">{cleaner.phone}</a>}
+          {cleaner.bio && <p className="text-xs text-slate-400 mt-1 italic line-clamp-1">"{cleaner.bio}"</p>}
+          {cleaner.districts?.length > 0 && (
+            <p className="text-xs text-slate-400 mt-0.5">📍 {cleaner.districts.slice(0,4).join(', ')}{cleaner.districts.length > 4 ? ` +${cleaner.districts.length - 4}` : ''}</p>
+          )}
+        </div>
+        <div className="flex gap-2 flex-shrink-0">
+          <button onClick={() => setExpanded(e => !e)}
+            className="text-xs text-blue-600 font-medium border border-blue-200 px-2.5 py-1.5 rounded-lg hover:bg-blue-50">
             {expanded ? 'Zwiń' : 'Edytuj'}
           </button>
-          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${cleaner.is_active ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
-            {cleaner.is_active ? 'Aktywna' : 'Nieaktywna'}
-          </span>
-          <button
-            onClick={toggleActive}
-            disabled={toggling}
-            className="text-xs text-slate-500 hover:text-slate-700 font-medium border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 disabled:opacity-50"
-          >
+          <button onClick={toggleActive} disabled={toggling}
+            className="text-xs text-slate-500 font-medium border border-slate-200 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 disabled:opacity-50">
             {cleaner.is_active ? 'Dezaktywuj' : 'Aktywuj'}
           </button>
         </div>
       </div>
 
       {expanded && (
-        <div className="border-t border-slate-100 p-4 bg-slate-50">
-          <p className="text-xs font-semibold text-slate-600 mb-2">Obsługiwane miasta</p>
-          <div className="flex flex-wrap gap-2 mb-3">
-            {POLISH_CITIES.map(city => (
-              <button
-                key={city}
-                onClick={() => toggleCity(city)}
-                className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${
-                  cities.includes(city)
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
-                }`}
-              >
-                {city}
-              </button>
-            ))}
+        <div className="border-t border-slate-100 p-4 bg-slate-50 space-y-5">
+
+          {/* Bio */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Bio (pokazywane klientom)</label>
+            <textarea
+              value={bio}
+              onChange={e => setBio(e.target.value)}
+              rows={3}
+              placeholder="Cześć! Jestem Kasia, sprzątam od 3 lat..."
+              className="input-field text-sm resize-none"
+            />
           </div>
-          <button
-            onClick={saveCities}
-            disabled={savingCities}
-            className="btn-primary text-sm py-2 disabled:opacity-50"
-          >
-            {savingCities ? 'Zapisywanie...' : 'Zapisz miasta'}
+
+          {/* Rating */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Ocena ★ {rating.toFixed(1)}</label>
+            <input type="range" min="1" max="5" step="0.1" value={rating}
+              onChange={e => setRating(parseFloat(e.target.value))}
+              className="w-full accent-yellow-400" />
+            <div className="flex justify-between text-xs text-slate-400 mt-0.5">
+              <span>1.0</span><span>5.0</span>
+            </div>
+          </div>
+
+          {/* Cities */}
+          <div>
+            <p className="text-xs font-semibold text-slate-600 mb-2">Obsługiwane miasta</p>
+            <div className="flex flex-wrap gap-2">
+              {CITIES.map(city => (
+                <button key={city} onClick={() => toggleCity(city)}
+                  className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${
+                    cities.includes(city) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
+                  }`}>{city}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Districts */}
+          {availableDistricts.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-slate-600 mb-2">Obsługiwane dzielnice</p>
+              <div className="flex flex-wrap gap-2">
+                {availableDistricts.map(d => (
+                  <button key={d} onClick={() => toggleDistrict(d)}
+                    className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${
+                      districts.includes(d) ? 'bg-green-600 text-white border-green-600' : 'bg-white text-slate-600 border-slate-200 hover:border-green-300'
+                    }`}>{d}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button onClick={saveProfile} disabled={saving}
+            className="btn-primary text-sm py-2 disabled:opacity-50">
+            {saving ? 'Zapisywanie...' : 'Zapisz profil'}
           </button>
         </div>
       )}
