@@ -545,13 +545,25 @@ export default function LandingPage() {
 
             {/* Trust badges */}
             <div className="flex flex-wrap gap-3 mb-6">
-              <div className="inline-flex items-center gap-1.5 bg-[#EDF6FF] text-[#13274F] text-xs font-semibold px-3 py-1.5 rounded-full">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Zweryfikowani i ubezpieczeni
+              <div className="relative group">
+                <div className="inline-flex items-center gap-1.5 bg-[#EDF6FF] text-[#13274F] text-xs font-semibold px-3 py-1.5 rounded-full cursor-pointer">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  Zweryfikowani i ubezpieczeni
+                </div>
+                <div className="absolute bottom-full left-0 mb-2 w-56 bg-[#13274F] text-white text-xs rounded-xl px-3 py-2.5 shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10 leading-relaxed">
+                  Każda sprzątaczka przechodzi weryfikację tożsamości i jest objęta ubezpieczeniem OC. Twoje mieszkanie jest bezpieczne.
+                  <div className="absolute top-full left-4 border-4 border-transparent border-t-[#13274F]" />
+                </div>
               </div>
-              <div className="inline-flex items-center gap-1.5 bg-[#EDF6FF] text-[#13274F] text-xs font-semibold px-3 py-1.5 rounded-full">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                Gwarancja satysfakcji
+              <div className="relative group">
+                <div className="inline-flex items-center gap-1.5 bg-[#EDF6FF] text-[#13274F] text-xs font-semibold px-3 py-1.5 rounded-full cursor-pointer">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  Gwarancja satysfakcji
+                </div>
+                <div className="absolute bottom-full left-0 mb-2 w-56 bg-[#13274F] text-white text-xs rounded-xl px-3 py-2.5 shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10 leading-relaxed">
+                  Jeśli coś pójdzie nie tak, wrócimy i poprawimy za darmo. Bez pytań, bez stresu.
+                  <div className="absolute top-full left-4 border-4 border-transparent border-t-[#13274F]" />
+                </div>
               </div>
             </div>
 
