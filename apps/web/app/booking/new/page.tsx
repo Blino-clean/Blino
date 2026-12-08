@@ -6,6 +6,7 @@ import { LangSwitcher } from '../../../components/LangSwitcher';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
 import Image from 'next/image';
+import { CITIES, getDistrictsByCity } from '../../../lib/cities';
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 const RATE = 65;
@@ -62,6 +63,10 @@ function NewBookingPage() {
   const [cleanersLoading, setCleanersLoading] = useState(false);
   const [selectedCleanerId, setSelectedCleanerId] = useState(preferredCleanerIdFromUrl);
   const [district, setDistrict] = useState('');
+  // Inline formularz adresu dla nowych klientów
+  const [addrForm, setAddrForm] = useState({ label: 'Dom', street: '', city: 'katowice', district: '', floor: '', access_notes: '' });
+  const [addrSaving, setAddrSaving] = useState(false);
+  const [addrError, setAddrError] = useState('');
 
   const todayDate = new Date();
   todayDate.setHours(0,0,0,0);
@@ -213,6 +218,32 @@ function NewBookingPage() {
     router.push('/dashboard');
   }
 
+  async function handleSaveAddress(e: React.FormEvent) {
+    e.preventDefault();
+    if (!addrForm.street || !addrForm.city) { setAddrError("Podaj ulicę i miasto."); return; }
+    setAddrSaving(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { error: err } = await supabase.from("client_addresses").insert({
+      client_id: user.id,
+      label: addrForm.label || "Dom",
+      street: addrForm.street,
+      city: addrForm.city,
+      district: addrForm.district || addrForm.city,
+      floor: addrForm.floor,
+      access_notes: addrForm.access_notes,
+      is_default: true,
+    });
+    setAddrSaving(false);
+    if (err) { setAddrError("Błąd zapisu adresu."); return; }
+    // Przeładuj adresy
+    const { data: addrs } = await supabase.from("client_addresses").select("*").eq("client_id", user.id).order("is_default", { ascending: false });
+    setAddresses(addrs ?? []);
+    if (addrs?.length) setAddressId(addrs[0].id);
+    setAddrError("");
+    setStep("datetime");
+  }
+
   const selectedCleaner = cleaners.find(c => c.id === selectedCleanerId) ?? null;
   const locale = localeMap[lang] ?? 'pl-PL';
   const SERVICES = getServices();
@@ -260,10 +291,37 @@ function NewBookingPage() {
           <div>
             <h2 className="text-xl font-bold text-slate-800 mb-5">{t('book_choose_address')}</h2>
             {addresses.length === 0 ? (
-              <div className="card p-6 text-center">
-                <p className="text-slate-500 mb-4">{t('book_no_addresses')}</p>
-                <a href="/addresses" className="btn-primary inline-block w-auto px-6">{t('book_add_address')}</a>
-              </div>
+              <form onSubmit={handleSaveAddress} className="card p-6 space-y-4">
+                <div className="text-center mb-2">
+                  <div className="text-3xl mb-2">🏠</div>
+                  <p className="font-semibold text-slate-800">Gdzie mamy posprzątać?</p>
+                  <p className="text-sm text-slate-500">Dodaj adres — zajmie to 30 sekund</p>
+                </div>
+                {addrError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{addrError}</div>}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Ulica i numer</label>
+                  <input type="text" required value={addrForm.street} onChange={e => setAddrForm(f => ({...f, street: e.target.value}))} placeholder="np. ul. Mariacka 5/3" className="input-field" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Miasto</label>
+                    <select value={addrForm.city} onChange={e => setAddrForm(f => ({...f, city: e.target.value, district: ''}))} className="input-field">
+                      {CITIES.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Piętro / mieszkanie</label>
+                    <input type="text" value={addrForm.floor} onChange={e => setAddrForm(f => ({...f, floor: e.target.value}))} placeholder="np. 3 / m. 12" className="input-field" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Kod dostępu / domofon (opcjonalnie)</label>
+                  <input type="text" value={addrForm.access_notes} onChange={e => setAddrForm(f => ({...f, access_notes: e.target.value}))} placeholder="np. domofon #42" className="input-field" />
+                </div>
+                <button type="submit" disabled={addrSaving} className="btn-primary">
+                  {addrSaving ? 'Zapisuję...' : 'Zapisz adres i dalej →'}
+                </button>
+              </form>
             ) : (
               <div className="space-y-3">
                 {addresses.map(addr => (
