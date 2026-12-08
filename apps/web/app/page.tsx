@@ -353,10 +353,6 @@ export default function LandingPage() {
 
   const CITIES_DATA: Record<string, string[]> = {
     'Warszawa': ['Śródmieście','Mokotów','Ursynów','Wilanów','Wola','Żoliborz','Praga Północ','Praga Południe','Targówek','Bielany','Bemowo','Ochota','Włochy','Ursus','Wawer'],
-    'Kraków': ['Stare Miasto','Kazimierz','Podgórze','Nowa Huta','Krowodrza','Bronowice','Prądnik Biały','Prądnik Czerwony','Mistrzejowice','Bieńczyce','Czyżyny','Łagiewniki','Dębniki','Zwierzyniec'],
-    'Katowice': ['Śródmieście','Koszutka','Brynów','Ligota','Piotrowice','Panewniki','Załęże','Bogucice','Dąb','Wełnowiec','Józefowiec','Zawodzie','Giszowiec','Nikiszowiec','Murcki','Kostuchna','Podlesie','Ochojec'],
-    'Wrocław': ['Stare Miasto','Śródmieście','Krzyki','Fabryczna','Psie Pole','Nowy Dwór','Grabiszyn','Gajowice','Borek'],
-    'Poznań': ['Stare Miasto','Nowe Miasto','Grunwald','Wilda','Jeżyce','Piątkowo','Winogrady','Rataje'],
   };
   const CITIES_LIST = Object.keys(CITIES_DATA);
 
