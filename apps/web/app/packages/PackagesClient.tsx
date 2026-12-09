@@ -63,7 +63,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
           client_id: userId, package_def_id: pkg.id,
           total_cleanings: pkg.cleanings, used_cleanings: 0,
           price_each: pkg.price_each, total_paid: pkg.total_price,
-          status: 'active', notes: '[TEST MODE] zakup bez platnosci',
+          status: 'active', notes: '[TEST MODE] zakup bez płatności',
         })
         .select().single();
       if (insertErr) throw insertErr;
