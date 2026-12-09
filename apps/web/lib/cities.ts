@@ -29,7 +29,8 @@ export const CITIES: City[] = [
 ];
 
 export function getCityById(id: string): City | undefined {
-  return CITIES.find((c) => c.id === id);
+  const key = id.trim().toLowerCase();
+  return CITIES.find((c) => c.id === key || c.name.toLowerCase() === key);
 }
 
 export function getDistrictsByCity(cityId: string): District[] {

@@ -8,8 +8,23 @@ import Image from 'next/image';
 import { CITIES, getDistrictsByCity } from '../../../lib/cities';
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
-const RATE = 65;
+const RATE = 75;
 const SUPPLIES_FEE = 20;
+const SAME_DAY_FEE = 30;        // dopłata za rezerwację na dziś (zł)
+const SAME_DAY_LEAD_MIN = 120;  // minimalne wyprzedzenie dla rezerwacji na dziś (min)
+
+// Data lokalna jako YYYY-MM-DD (toISOString cofał dzień w strefach na wschód od UTC)
+function toISODate(d: Date) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+// Dzisiejsza data i godzina wg czasu Warszawy
+function nowWarsaw() {
+  const now = new Date();
+  const date = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+  const [h, m] = now.toLocaleTimeString('sv-SE', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
+  return { date, minutes: h * 60 + m };
+}
 
 const localeMap: Record<string, string> = {
   pl: 'pl-PL', en: 'en-GB', uk: 'uk-UA', ru: 'ru-RU',
@@ -64,7 +79,7 @@ function NewBookingPage() {
   const [district, setDistrict] = useState('');
   const [withdrawalConsent, setWithdrawalConsent] = useState(false);
   // Inline formularz adresu dla nowych klientów
-  const [addrForm, setAddrForm] = useState({ label: 'Dom', street: '', city: 'katowice', district: '', floor: '', access_notes: '' });
+  const [addrForm, setAddrForm] = useState({ label: 'Dom', street: '', city: 'Warszawa', district: '', floor: '', access_notes: '' });
   const [addrSaving, setAddrSaving] = useState(false);
   const [addrError, setAddrError] = useState('');
 
@@ -137,7 +152,15 @@ function NewBookingPage() {
   }
 
   const suppliesTotal = suppliesOption === 'cleaner' ? SUPPLIES_FEE : 0;
-  const price = hours * RATE + suppliesTotal;
+  const isSameDay = !!date && date === nowWarsaw().date;
+  const sameDayFee = isSameDay ? SAME_DAY_FEE : 0;
+  const price = hours * RATE + suppliesTotal + sameDayFee;
+  // Dla rezerwacji na dziś pokazujemy tylko godziny z min. 2h wyprzedzeniem
+  const slotAvailable = (slot: string) => {
+    if (!isSameDay) return true;
+    const [h, m] = slot.split(':').map(Number);
+    return h * 60 + m >= nowWarsaw().minutes + SAME_DAY_LEAD_MIN;
+  };
   const stepN = { service: 1, address: 2, datetime: 3, cleaner: 4, summary: 5 }[step];
 
   function goBack() {
@@ -220,7 +243,7 @@ function NewBookingPage() {
 
   async function handleSaveAddress(e: React.FormEvent) {
     e.preventDefault();
-    if (!addrForm.street || !addrForm.city) { setAddrError("Podaj ulicę i miasto."); return; }
+    if (!addrForm.street || !addrForm.city || !addrForm.district) { setAddrError("Podaj ulicę, miasto i dzielnicę."); return; }
     setAddrSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
@@ -229,7 +252,7 @@ function NewBookingPage() {
       label: addrForm.label || "Dom",
       street: addrForm.street,
       city: addrForm.city,
-      district: addrForm.district || addrForm.city,
+      district: addrForm.district,
       floor: addrForm.floor,
       access_notes: addrForm.access_notes,
       is_default: true,
@@ -306,9 +329,18 @@ function NewBookingPage() {
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">Miasto</label>
                     <select value={addrForm.city} onChange={e => setAddrForm(f => ({...f, city: e.target.value, district: ''}))} className="input-field">
-                      {CITIES.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      {CITIES.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                     </select>
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Dzielnica</label>
+                    <select required value={addrForm.district} onChange={e => setAddrForm(f => ({...f, district: e.target.value}))} className="input-field">
+                      <option value="">Wybierz dzielnicę</option>
+                      {getDistrictsByCity(addrForm.city).map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">Piętro / mieszkanie</label>
                     <input type="text" value={addrForm.floor} onChange={e => setAddrForm(f => ({...f, floor: e.target.value}))} placeholder="np. 3 / m. 12" className="input-field" />
@@ -389,7 +421,7 @@ function NewBookingPage() {
               <div className="grid grid-cols-7 gap-y-1">
                 {calDays.map((d, i) => {
                   if (!d) return <div key={i} />;
-                  const str = d.toISOString().split('T')[0];
+                  const str = toISODate(d);
                   const isPast = d < todayDate;
                   const isToday = d.getTime() === todayDate.getTime();
                   const isSelected = date === str;
@@ -410,12 +442,18 @@ function NewBookingPage() {
             <p className="text-sm font-semibold text-slate-700 mb-3">{t('book_choose_time')}</p>
             <div className="grid grid-cols-4 gap-2 mb-6">
               {TIME_SLOTS.map(slot => (
-                <button key={slot} onClick={() => setTime(slot)}
+                <button key={slot} onClick={() => slotAvailable(slot) && setTime(slot)} disabled={!slotAvailable(slot)}
                   className={`py-2.5 rounded-xl text-sm font-medium border transition-all ${
+                    !slotAvailable(slot) ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed' :
                     time === slot ? 'bg-blue-600 border-[#0E9E7A] text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-[#0E9E7A]'
                   }`}>{slot}</button>
               ))}
             </div>
+            {isSameDay && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-6 -mt-3">
+                ⚡ {t('same_day_note').replace('{fee}', String(SAME_DAY_FEE))}
+              </p>
+            )}
 
             <p className="text-sm font-semibold text-slate-700 mb-3">{t('supplies')}</p>
             <div className="grid grid-cols-2 gap-3 mb-6">
@@ -445,8 +483,8 @@ function NewBookingPage() {
                 className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">+</button>
             </div>
 
-            <button onClick={() => { if (date && time) goToStep('cleaner'); }}
-              disabled={!date || !time}
+            <button onClick={() => { if (date && time && slotAvailable(time)) goToStep('cleaner'); }}
+              disabled={!date || !time || !slotAvailable(time)}
               className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
               {t('book_next')}
             </button>
@@ -534,10 +572,11 @@ function NewBookingPage() {
             <div className="card p-5 space-y-4 mb-6">
               <Row label={t('book_summary_service')} value={SERVICES.find(s => s.id === service)?.label ?? service} />
               <Row label={t('book_summary_address')} value={(() => { const a = addresses.find(a => a.id === addressId); return a ? `${a.street}, ${a.city}` : '—'; })()} />
-              <Row label={t('book_summary_date')} value={date ? new Date(date).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) : '—'} />
+              <Row label={t('book_summary_date')} value={date ? new Date(date + 'T12:00:00').toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) : '—'} />
               <Row label={t('book_summary_time')} value={time} />
               <Row label={t('book_summary_duration')} value={`${hours} ${t('book_summary_hours')}`} />
               <Row label={t('supplies_row')} value={suppliesOption === 'cleaner' ? (t('cleaner_brings') + ' (+' + SUPPLIES_FEE + ' zł)') : t('own_supplies')} />
+              {sameDayFee > 0 && <Row label={t('same_day_row')} value={`+${sameDayFee} zł`} />}
               <Row label={t('book_summary_cleaner')} value={selectedCleaner ? selectedCleaner.full_name : t('book_any_cleaner')} />
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
@@ -545,7 +584,7 @@ function NewBookingPage() {
                   <span className="text-xl font-bold text-[#0E9E7A]">{price.toFixed(2)} zł</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1 text-right">
-                  ({RATE} zł/h × {hours}{t('book_summary_hours')}{suppliesOption === 'cleaner' ? ` + ${SUPPLIES_FEE} zł` : ''})
+                  ({RATE} zł/h × {hours}{t('book_summary_hours')}{suppliesOption === 'cleaner' ? ` + ${SUPPLIES_FEE} zł` : ''}{sameDayFee > 0 ? ` + ${sameDayFee} zł` : ''})
                 </p>
               </div>
             </div>

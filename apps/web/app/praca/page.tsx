@@ -110,7 +110,7 @@ export default function JobsPage() {
           </p>
           <div className="grid grid-cols-3 gap-3 mt-5">
             <div className="bg-white/15 rounded-xl p-3 text-center">
-              <p className="text-xl font-bold">65 zł</p>
+              <p className="text-xl font-bold">ok. 61 zł</p>
               <p className="text-xs text-white/60">za godzinę</p>
             </div>
             <div className="bg-white/15 rounded-xl p-3 text-center">

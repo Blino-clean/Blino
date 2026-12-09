@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import AvailabilityPanel from './AvailabilityPanel';
+import LevelCard from './LevelCard';
 
 type Job = {
   id: string;
@@ -38,7 +39,7 @@ type Review = {
 
 const SERVICE_LABELS: Record<string, string> = {
   standard: '🧹 Standardowe',
-  deep: '✨ Gruntowne',
+  deep: '✨ Głębokie',
   airbnb: '🏠 Airbnb',
   move_in_out: '📦 Przeprowadzka',
 };
@@ -54,7 +55,7 @@ function formatDate(d: string) {
 }
 
 export default function JobsClient({
-  profile, cleanerId, todayJobs, upcomingJobs, historyJobs, earnedThisMonth, reviews,
+  profile, cleanerId, todayJobs, upcomingJobs, historyJobs, earnedThisMonth, reviews, completedTotal, avgScore,
 }: {
   profile: { full_name: string } | null;
   cleanerId: string;
@@ -63,6 +64,8 @@ export default function JobsClient({
   historyJobs: HistoryJob[];
   earnedThisMonth: number;
   reviews: Review[];
+  completedTotal: number;
+  avgScore: number | null;
 }) {
   const router = useRouter();
   const supabase = getSupabaseClient();
@@ -161,6 +164,8 @@ export default function JobsClient({
             <p className="text-xs text-slate-500 mt-0.5">ten miesiąc</p>
           </div>
         </div>
+
+        <LevelCard completedTotal={completedTotal} avgScore={avgScore} />
 
         {/* Tabs */}
         <div className="flex gap-1 bg-slate-100 rounded-xl p-1 flex-wrap">

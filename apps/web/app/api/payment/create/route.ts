@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   // Service label for description
   const serviceLabels: Record<string, string> = {
     standard:    'sprzątanie standardowe',
-    deep:        'sprzątanie gruntowne',
+    deep:        'sprzątanie głębokie',
     airbnb:      'sprzątanie Airbnb',
     move_in_out: 'sprzątanie przeprowadzkowe',
   };

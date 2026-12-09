@@ -145,7 +145,7 @@ export default function ReguaminPage() {
               </h2>
               <ol className="space-y-2 text-sm text-slate-600 leading-relaxed list-none">
                 <li className="flex gap-3"><span className="text-[#0E9E7A] font-semibold shrink-0">1.</span>Użytkownik może anulować rezerwację bez kosztów najpóźniej <strong className="text-slate-700">12 godzin</strong> przed planowaną usługą.</li>
-                <li className="flex gap-3"><span className="text-[#0E9E7A] font-semibold shrink-0">2.</span>Anulowanie w ciągu 12 godzin od usługi może skutkować potrąceniem opłaty manipulacyjnej w wysokości 50% ceny usługi.</li>
+                <li className="flex gap-3"><span className="text-[#0E9E7A] font-semibold shrink-0">2.</span>Anulowanie na mniej niż 12 godzin przed planowaną usługą skutkuje opłatą w wysokości <strong className="text-slate-700">50% ceny usługi</strong>, a na mniej niż 3 godziny przed usługą lub w razie nieobecności Użytkownika w umówionym terminie – opłatą w wysokości <strong className="text-slate-700">100% ceny usługi</strong>. Sprzątanie opłacone z pakietu, anulowane na mniej niż 12 godzin przed usługą, jest zużywane z pakietu.</li>
                 <li className="flex gap-3"><span className="text-[#0E9E7A] font-semibold shrink-0">3.</span>Zmiany rezerwacji można dokonać w panelu klienta lub kontaktując się z blino.</li>
               </ol>
             </section>

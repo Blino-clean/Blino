@@ -145,7 +145,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const winner = candidates[0];
-    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    // Pilne zlecenia (wizyta w ciągu 24h): krótszy czas na odpowiedź, żeby szybciej trafić do kolejnej osoby
+    const msUntilVisit = new Date(`${scheduledDate}T${scheduledTime}`).getTime() - Date.now();
+    const offerMinutes = msUntilVisit < 24 * 3600 * 1000 ? 15 : 30;
+    const expiresAt = new Date(Date.now() + offerMinutes * 60 * 1000).toISOString();
 
     // ── 7. Utwórz ofertę ──────────────────────────────────────────────────
     const { error: offerErr } = await supabase.from('booking_offers').insert({
@@ -178,7 +181,7 @@ Deno.serve(async (req: Request) => {
         <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
           <h2 style="color:#2563eb">🧹 Nowe zlecenie dla Ciebie!</h2>
           <p>Cześć <strong>${winner.full_name.split(' ')[0]}</strong>,</p>
-          <p>Masz nowe zlecenie do przyjęcia. Masz <strong>30 minut</strong> na odpowiedź.</p>
+          <p>Masz nowe zlecenie do przyjęcia. Masz <strong>${offerMinutes} minut</strong> na odpowiedź.</p>
           <div style="background:#f8fafc;border-radius:12px;padding:20px;margin:20px 0">
             <p style="margin:4px 0"><strong>📅 Data:</strong> ${dateStr}</p>
             <p style="margin:4px 0"><strong>🕐 Godzina:</strong> ${scheduledTime.substring(0, 5)}</p>

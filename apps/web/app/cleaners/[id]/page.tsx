@@ -5,7 +5,7 @@ import Image from 'next/image';
 
 const SERVICE_LABELS: Record<string, string> = {
   standard: '🧹 Standardowe',
-  deep: '✨ Gruntowne',
+  deep: '✨ Głębokie',
   airbnb: '🏠 Airbnb',
   move_in_out: '📦 Przeprowadzka',
 };

@@ -6,7 +6,7 @@ import { BlinoLogo } from '../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../lib/supabase-client';
 
-const RATE = 65;
+const RATE = 75;
 const MIN_DATE = () => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -384,7 +384,7 @@ export default function LandingPage() {
 
   const services = [
     { id: 'standard', emoji: '🧹', label: 'Standardowe' },
-    { id: 'deep',     emoji: '✨', label: 'Gruntowne' },
+    { id: 'deep',     emoji: '✨', label: 'Głębokie' },
     { id: 'airbnb',   emoji: '🏠', label: 'Airbnb' },
     { id: 'move',     emoji: '📦', label: 'Przeprowadzka' },
   ];

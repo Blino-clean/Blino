@@ -27,17 +27,19 @@ async function sendEmail(to: string, subject: string, html: string): Promise<boo
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  // Rate limit
-  const { success } = await emailRatelimit.limit(getIp(req));
-  if (!success) return tooManyRequests();
+  // Auth: zalogowany user LUB wewnętrzny klucz serwisowy
+  const serviceKeyHeader = req.headers.get('x-service-key');
+  const isServiceCall = !!SERVICE_KEY && serviceKeyHeader === SERVICE_KEY;
+
+  // Rate limit tylko dla ruchu zewnętrznego (zadania serwerowe, np. przypomnienia, wysyłają wiele maili naraz)
+  if (!isServiceCall) {
+    const { success } = await emailRatelimit.limit(getIp(req));
+    if (!success) return tooManyRequests();
+  }
 
   if (!RESEND_API_KEY) {
     return NextResponse.json({ error: 'No API key' }, { status: 500 });
   }
-
-  // Auth: zalogowany user LUB wewnętrzny klucz serwisowy
-  const serviceKeyHeader = req.headers.get('x-service-key');
-  const isServiceCall = SERVICE_KEY && serviceKeyHeader === SERVICE_KEY;
 
   if (!isServiceCall) {
     const cookieStore = cookies();

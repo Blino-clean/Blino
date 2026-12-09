@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import type { Booking, BookingStatus, ServiceType } from '@blino/types';
 
 export const BLINO_COMMISSION = 0.18;
-export const HOURLY_RATE = 85; // PLN
+export const HOURLY_RATE = 75; // PLN
 
 export function calculatePrice(hours: number) {
   const base = hours * HOURLY_RATE;

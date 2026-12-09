@@ -35,6 +35,15 @@ Deno.serve(async (req: Request) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Tylko zaufane wywołania serwerowe (cron, webhook, inne funkcje) z kluczem service role.
+  // Klucz anon jest publiczny, więc bez tego każdy mógłby wysyłać SMS-y na koszt Blino.
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!serviceKey || req.headers.get('authorization') !== `Bearer ${serviceKey}`) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const body = await req.json();
 

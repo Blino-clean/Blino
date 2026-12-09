@@ -20,6 +20,15 @@ Deno.serve(async (req: Request) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Tylko zaufane wywołania serwerowe (cron, webhook, inne funkcje) z kluczem service role.
+  // Klucz anon jest publiczny, więc bez tego każdy mógłby wysyłać SMS-y na koszt Blino.
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!serviceKey || req.headers.get('authorization') !== `Bearer ${serviceKey}`) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -36,9 +45,11 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!targetDate) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      targetDate = tomorrow.toISOString().split('T')[0]; // 'YYYY-MM-DD'
+      // Jutro wg czasu Warszawy (nie UTC), żeby cron o dowolnej porze liczył właściwy dzień
+      const todayPl = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' }); // 'YYYY-MM-DD'
+      const d = new Date(`${todayPl}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + 1);
+      targetDate = d.toISOString().split('T')[0];
     }
 
     console.log(`[send-reminders] Sending reminders for date: ${targetDate}`);
@@ -48,6 +59,8 @@ Deno.serve(async (req: Request) => {
       .from('bookings')
       .select(`
         id,
+        client_id,
+        scheduled_date,
         scheduled_time,
         duration_hours,
         address_snapshot,
@@ -99,6 +112,36 @@ Deno.serve(async (req: Request) => {
           console.log(`[send-reminders] ✓ Client SMS → ${clientPhone} (booking ${booking.id})`);
         } catch (e) {
           errors.push(`client:${booking.id}:${String(e)}`);
+        }
+      }
+
+      // E-mail do klienta (opcjonalnie: wymaga secretów SITE_URL i EMAIL_SERVICE_KEY)
+      const siteUrl = Deno.env.get('SITE_URL');
+      const emailKey = Deno.env.get('EMAIL_SERVICE_KEY');
+      if (siteUrl && emailKey && booking.client_id) {
+        try {
+          const { data: au } = await supabase.auth.admin.getUserById(booking.client_id);
+          const clientEmail = au?.user?.email;
+          if (clientEmail) {
+            const r = await fetch(`${siteUrl}/api/email`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-service-key': emailKey },
+              body: JSON.stringify({
+                type: 'booking_reminder',
+                data: {
+                  email: clientEmail,
+                  name: clientName,
+                  date: booking.scheduled_date,
+                  time,
+                  cleanerName: (booking.cleaner as any)?.full_name?.split(' ')[0] ?? '',
+                },
+              }),
+            });
+            if (!r.ok) errors.push(`email:${booking.id}:HTTP ${r.status}`);
+            else console.log(`[send-reminders] ✓ Client email (booking ${booking.id})`);
+          }
+        } catch (e) {
+          errors.push(`email:${booking.id}:${String(e)}`);
         }
       }
 

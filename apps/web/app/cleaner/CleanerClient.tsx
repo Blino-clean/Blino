@@ -6,7 +6,7 @@ import { BlinoLogo } from '../../components/BlinoLogo';
 import { getSupabaseClient } from '../../lib/supabase-client';
 
 const SERVICE_LABELS: Record<string, string> = {
-  standard: 'Standardowe', deep: 'Gruntowne', moving: 'Po przeprowadzce',
+  standard: 'Standardowe', deep: 'Głębokie', moving: 'Po przeprowadzce',
   office: 'Biurowe', window: 'Mycie okien',
 };
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
@@ -138,8 +138,8 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
     const d = new Date(b.scheduled_date);
     return b.status === 'completed' && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   });
-  const monthEarnings = thisMonth.reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.65), 0);
-  const totalEarnings = history.filter(b => b.status === 'completed').reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.65), 0);
+  const monthEarnings = thisMonth.reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.82), 0);
+  const totalEarnings = history.filter(b => b.status === 'completed').reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.82), 0);
 
   async function updateStatus(id: string, status: string) {
     setActionLoading(id);

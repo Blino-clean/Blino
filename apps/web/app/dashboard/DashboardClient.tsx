@@ -496,16 +496,29 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
   const { t, lang } = useLang();
   const [cancelling, setCancelling] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [cancelError, setCancelError] = useState(false);
+  const [quote, setQuote] = useState<{ fee: number; refund: number; packageBack: boolean; isPackage: boolean } | null>(null);
+
+  // Podglad oplaty przed potwierdzeniem (dry run - nic nie zmienia)
+  async function openConfirm() {
+    setCancelError(false);
+    setQuote(null);
+    setShowConfirm(true);
+    const { data } = await supabase.rpc('cancel_booking', { p_booking_id: b.id, p_dry_run: true });
+    const r = Array.isArray(data) ? data[0] : data;
+    if (r?.ok) setQuote({ fee: Number(r.fee), refund: Number(r.refund), packageBack: !!r.package_back, isPackage: !!r.package_booking });
+  }
 
   async function handleCancel() {
     setCancelling(true);
-    const { error } = await supabase
-      .from('bookings')
-      .update({ status: 'cancelled' })
-      .eq('id', b.id);
+    setCancelError(false);
+    // Anulowanie po stronie bazy: pilnuje wlasciciela, statusu, limitu godzin i oplaty
+    const { data, error } = await supabase.rpc('cancel_booking', { p_booking_id: b.id });
     setCancelling(false);
-    if (error) {
-      console.error('Cancel error:', error);
+    const res = Array.isArray(data) ? data[0] : data;
+    if (error || !res?.ok) {
+      console.error('Cancel error:', error ?? res?.reason);
+      setCancelError(true);
       return;
     }
     setShowConfirm(false);
@@ -545,9 +558,10 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
       return { canCancel: false, tooLate: false };
     if (!b.scheduled_date || !b.scheduled_time)
       return { canCancel: true, tooLate: false };
+    // Anulowac mozna do startu wizyty; po 12h przed wizyta obowiazuje oplata (liczy ja baza)
     const bookingDateTime = new Date(`${b.scheduled_date}T${b.scheduled_time}`);
     const hoursUntil = (bookingDateTime.getTime() - Date.now()) / 36e5;
-    if (hoursUntil >= 12) return { canCancel: true, tooLate: false };
+    if (hoursUntil > 0) return { canCancel: true, tooLate: false };
     return { canCancel: false, tooLate: true };
   })();
 
@@ -598,7 +612,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
           )}
           {canCancel && (
             <button
-              onClick={() => setShowConfirm(true)}
+              onClick={openConfirm}
               className="text-xs text-red-500 font-semibold hover:text-red-700"
             >
               {t('cancel')}
@@ -616,14 +630,24 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-white w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl p-6">
             <h3 className="font-bold text-slate-800 mb-2">{t('cancel_booking_q')}</h3>
-            {b.status === 'paid' ? (
-              <p className="text-sm text-slate-500 mb-5">
-                {t('cancel_paid_info')}
-              </p>
-            ) : (
+            {b.status === 'pending_payment' || !quote ? (
               <p className="text-sm text-slate-500 mb-5">
                 {t('cancel_free_info')}
               </p>
+            ) : quote.fee > 0 ? (
+              <div className="text-sm text-slate-600 mb-5 space-y-2 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                <p className="font-semibold text-amber-800">
+                  {t('cancel_fee_info').replace('{fee}', quote.fee.toFixed(2))}
+                </p>
+                {quote.isPackage ? <p>{t('cancel_pkg_lost')}</p> : quote.refund > 0 ? <p>{t('cancel_refund_info').replace('{refund}', quote.refund.toFixed(2))}</p> : null}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 mb-5">
+                {quote.packageBack ? t('cancel_pkg_back') : t('cancel_paid_info')}
+              </p>
+            )}
+            {cancelError && (
+              <p className="text-sm text-red-600 mb-4">{t('cancel_error')}</p>
             )}
             <div className="flex gap-3">
               <button

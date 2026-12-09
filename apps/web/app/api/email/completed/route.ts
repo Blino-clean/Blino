@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     ? `${booking.address_snapshot.street}, ${booking.address_snapshot.city}`
     : '';
   const serviceLabels: Record<string, string> = {
-    standard: 'Standardowe', deep: 'Gruntowne',
+    standard: 'Standardowe', deep: 'Głębokie',
     airbnb: 'Airbnb', move_in_out: 'Po przeprowadzce',
   };
   const serviceLabel = serviceLabels[booking.service_type] ?? booking.service_type;

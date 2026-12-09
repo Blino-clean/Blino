@@ -8,7 +8,8 @@ export default async function JobsPage() {
   if (profile?.role !== 'cleaner') redirect('/');
 
   const supabase = createSupabaseServer();
-  const today = new Date().toISOString().split('T')[0];
+  // Dzisiejsza data wg czasu Warszawy (UTC pokazywałoby wczorajsze zlecenia między 00:00 a 02:00)
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
 
   // Dzisiejsze zlecenia
   const { data: todayJobs } = await supabase
@@ -72,6 +73,15 @@ export default async function JobsPage() {
     .order('created_at', { ascending: false })
     .limit(50);
 
+  // Poziom sprzątaczki: wszystkie zakończone zlecenia + średnia z ostatnich opinii
+  const { count: completedTotal } = await supabase
+    .from('bookings')
+    .select('id', { count: 'exact', head: true })
+    .eq('cleaner_id', user.id)
+    .eq('status', 'completed');
+  const scores = (reviews ?? []).map((r: any) => Number(r.score)).filter(n => !Number.isNaN(n));
+  const avgScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+
   return (
     <JobsClient
       profile={profile}
@@ -81,6 +91,8 @@ export default async function JobsPage() {
       historyJobs={(historyJobs ?? []) as any}
       earnedThisMonth={earnedThisMonth}
       reviews={reviews ?? []}
+      completedTotal={completedTotal ?? 0}
+      avgScore={avgScore}
     />
   );
 }
