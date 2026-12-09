@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
@@ -28,6 +28,31 @@ function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const captchaRef = useRef<HTMLDivElement>(null);
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+  // Zabezpieczenie przed botami (Cloudflare Turnstile) — działa tylko, gdy ustawiony jest klucz
+  useEffect(() => {
+    if (!siteKey || done) return;
+    const w = window as any;
+    const render = () => {
+      if (!captchaRef.current || !w.turnstile || captchaRef.current.childElementCount) return;
+      w.turnstile.render(captchaRef.current, {
+        sitekey: siteKey,
+        language: 'pl',
+        callback: (tok: string) => setCaptchaToken(tok),
+        'expired-callback': () => setCaptchaToken(''),
+        'error-callback': () => setCaptchaToken(''),
+      });
+    };
+    if (w.turnstile) { render(); return; }
+    const sc = document.createElement('script');
+    sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    sc.async = true;
+    sc.onload = render;
+    document.head.appendChild(sc);
+  }, [siteKey, done]);
 
   useEffect(() => {
     if (params.get('role') === 'cleaner') setRole('cleaner');
@@ -40,20 +65,25 @@ function RegisterPage() {
     if (!fullName.trim()) { setError(t('error_name_required')); return; }
     if (password.length < 8) { setError(t('error_password_short')); return; }
     if (password !== confirm) { setError(t('error_password_mismatch')); return; }
+    if (siteKey && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); return; }
 
     setLoading(true);
 
-    const { error } = await supabase.auth.signUp({
-      email,
+    const { data: signUpData, error } = await supabase.auth.signUp({
+      email: email.trim(),
       password,
       options: {
         data: { full_name: fullName, phone, role },
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        ...(captchaToken ? { captchaToken } : {}),
       },
     });
 
     setLoading(false);
 
     if (error) {
+      (window as any).turnstile?.reset();
+      setCaptchaToken('');
       if (error.message.includes('already registered')) {
         setError(t('error_email_exists'));
       } else {
@@ -73,7 +103,9 @@ function RegisterPage() {
         }),
       });
     } catch (e) {}
-    router.push("/dashboard");
+    // Gdy włączone jest potwierdzanie e-maila, nie ma jeszcze sesji — pokaż ekran „sprawdź e-mail"
+    if (!signUpData?.session) { setDone(true); return; }
+    router.push('/dashboard');
   }
 
   if (done) return (
@@ -232,6 +264,8 @@ function RegisterPage() {
                 <p className="text-xs text-red-500 mt-1">{t('passwords_mismatch')}</p>
               )}
             </div>
+
+            {siteKey && <div ref={captchaRef} className="flex justify-center" />}
 
             <button type="submit" disabled={loading} className="btn-primary mt-2">
               {loading ? (

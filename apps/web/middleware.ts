@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
 // Ścieżki publiczne — dostępne bez logowania
-const PUBLIC_PATHS = ['/', '/login', '/register', '/forgot-password', '/reset-password', '/regulamin', '/polityka-prywatnosci'];
+const PUBLIC_PATHS = ['/', '/login', '/register', '/forgot-password', '/reset-password', '/auth', '/regulamin', '/polityka-prywatnosci'];
 
 const ROLE_HOME: Record<string, string> = {
   client:  '/dashboard',
