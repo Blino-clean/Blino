@@ -107,6 +107,7 @@ function NewBookingPage() {
 
   useEffect(() => {
     // Wczytaj dane z landing page
+    let fromLanding = false;
     try {
       const pending = sessionStorage.getItem('pending_booking');
       if (pending) {
@@ -117,6 +118,7 @@ function NewBookingPage() {
         if (p.service) setService(p.service);
         if (p.city) setDistrict(p.city);
         sessionStorage.removeItem('pending_booking');
+        fromLanding = true;
         setStep('datetime');
       }
     } catch {}
@@ -130,6 +132,8 @@ function NewBookingPage() {
         .order('is_default', { ascending: false });
       setAddresses(addrs ?? []);
       if (addrs?.length) setAddressId(addrs[0].id);
+      // Z landing page przeskakujemy krok adresu; bez zapisanego adresu trzeba go dodać
+      else if (fromLanding) setStep('address');
     });
   }, [supabase, router]);
 
@@ -173,7 +177,8 @@ function NewBookingPage() {
 
   async function handleSubmit() {
     setError('');
-    if (!addressId || !date || !time) { setError(t('book_error')); return; }
+    if (!addressId) { setAddrError(''); setStep('address'); return; }
+    if (!date || !time) { setError(t('book_error')); return; }
 
     setLoading(true);
     const { data: userData } = await supabase.auth.getUser();
@@ -198,7 +203,7 @@ function NewBookingPage() {
       } : {},
     });
 
-    if (err) { setLoading(false); setError(t('book_error')); return; }
+    if (err) { console.error('Booking insert error:', err); setLoading(false); setError(t('book_error')); return; }
 
     const { data: newBooking } = await supabase
       .from('bookings')
