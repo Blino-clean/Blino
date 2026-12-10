@@ -152,7 +152,6 @@ function RegisterPage() {
             <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-5">
               <p className="text-sm font-semibold text-green-800 mb-2">{t('cleaner_promo_title')}</p>
               <ul className="text-sm text-green-700 space-y-1">
-                <li>💰 {t('cleaner_promo_1')}</li>
                 <li>📅 {t('cleaner_promo_2')}</li>
                 <li>📱 {t('cleaner_promo_3')}</li>
               </ul>
