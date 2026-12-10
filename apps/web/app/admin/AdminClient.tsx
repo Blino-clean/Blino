@@ -77,6 +77,7 @@ export default function AdminClient({
   const router = useRouter();
   const supabase = getSupabaseClient();
   const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'complaints' | 'settings' | 'audit'>('bookings');
+  const [grantSearch, setGrantSearch] = useState('');
   const [grantPkgClient, setGrantPkgClient] = useState('');
   const [grantPkgType, setGrantPkgType] = useState('pkg_5');
   const [grantPkgNote, setGrantPkgNote] = useState('');
@@ -374,16 +375,32 @@ export default function AdminClient({
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    UUID klienta (z tabeli profiles)
-                  </label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Klient</label>
                   <input
                     type="text"
+                    value={grantSearch}
+                    onChange={e => setGrantSearch(e.target.value)}
+                    placeholder="Szukaj po imieniu, nazwisku lub e-mailu…"
+                    className="input-field text-sm mb-2"
+                  />
+                  <select
                     value={grantPkgClient}
                     onChange={e => setGrantPkgClient(e.target.value)}
-                    placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                    className="input-field text-sm font-mono"
-                  />
+                    className="input-field text-sm"
+                  >
+                    <option value="">— wybierz klienta —</option>
+                    {users
+                      .filter(u => u.role === 'client')
+                      .filter(u => {
+                        const q = grantSearch.trim().toLowerCase();
+                        return !q || (u.full_name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q);
+                      })
+                      .map(u => (
+                        <option key={u.id} value={u.id}>
+                          {(u.full_name || 'Bez nazwy')} — {u.email}
+                        </option>
+                      ))}
+                  </select>
                 </div>
 
                 <div>
@@ -452,11 +469,6 @@ export default function AdminClient({
               </div>
             </div>
 
-            {/* Info box */}
-            <div className="bg-[#EDF6FF] border border-[#c8e6f5] rounded-xl p-4 text-xs text-[#13274F] space-y-1">
-              <p className="font-semibold text-[#13274F]">Jak znaleźć UUID klienta?</p>
-              <p>Supabase Dashboard → Table Editor → profiles → wyszukaj po nazwisku lub emailu → skopiuj kolumnę id</p>
-            </div>
           </div>
         )}
 
