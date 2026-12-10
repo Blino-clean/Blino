@@ -65,16 +65,17 @@ function fmtDate(d: string) {
 }
 
 export default function AdminClient({
-  profile, bookings, cleaners, stats,
+  profile, bookings, cleaners, users, stats,
 }: {
   profile: { full_name: string; role: string } | null;
   bookings: Booking[];
   cleaners: Cleaner[];
+  users: UserRow[];
   stats: Stats;
 }) {
   const router = useRouter();
   const supabase = getSupabaseClient();
-  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages'>('bookings');
+  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users'>('bookings');
   const [grantPkgClient, setGrantPkgClient] = useState('');
   const [grantPkgType, setGrantPkgType] = useState('pkg_5');
   const [grantPkgNote, setGrantPkgNote] = useState('');
@@ -163,7 +164,7 @@ export default function AdminClient({
 
         {/* Tabs */}
         <div className="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
-          {(['bookings', 'cleaners', 'finance', 'packages'] as const).map(t => (
+          {(['bookings', 'cleaners', 'finance', 'packages', 'users'] as const).map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -171,7 +172,7 @@ export default function AdminClient({
                 tab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
               }`}
             >
-              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : '🎁 Pakiety'}
+              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : t === 'packages' ? '🎁 Pakiety' : '👥 Użytkownicy'}
             </button>
           ))}
         </div>
@@ -341,6 +342,10 @@ export default function AdminClient({
         )}
 
         {/* PACKAGES TAB */}
+        {tab === 'users' && (
+          <UsersTab users={users} isOwner={profile?.role === 'owner'} supabase={supabase} onRefresh={() => router.refresh()} />
+        )}
+
         {tab === 'packages' && (
           <div className="space-y-5">
             <div className="card p-5">
@@ -803,6 +808,115 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex gap-3">
       <span className="text-slate-400 w-20 flex-shrink-0">{label}</span>
       <span className="text-slate-800 font-medium">{value}</span>
+    </div>
+  );
+}
+
+
+type UserRow = {
+  id: string; full_name: string | null; email: string | null; phone: string | null;
+  role: string; created_at: string;
+};
+
+const ROLE_LABEL: Record<string, string> = { client: 'Klient', cleaner: 'Sprzątaczka', manager: 'Manager', owner: 'Właściciel' };
+
+function UsersTab({ users, isOwner, supabase, onRefresh }: {
+  users: UserRow[]; isOwner: boolean; supabase: any; onRefresh: () => void;
+}) {
+  const [q, setQ] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [target, setTarget] = useState<UserRow | null>(null);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const list = users.filter(u => {
+    if (roleFilter && u.role !== roleFilter) return false;
+    if (!q) return true;
+    const s = q.toLowerCase();
+    return (u.full_name || '').toLowerCase().includes(s) || (u.email || '').toLowerCase().includes(s) || (u.phone || '').includes(s);
+  });
+
+  async function setRole(u: UserRow, role: string) {
+    setMsg('');
+    const { data, error } = await supabase.rpc('admin_set_role', { p_user_id: u.id, p_role: role });
+    if (error || !data?.ok) { setMsg(data?.reason || 'Nie udało się zmienić roli.'); return; }
+    onRefresh();
+  }
+
+  async function doDelete() {
+    if (!target) return;
+    setBusy(true); setMsg('');
+    const { data, error } = await supabase.rpc('admin_delete_user', { p_user_id: target.id });
+    setBusy(false);
+    if (error || !data?.ok) { setMsg(data?.reason || 'Nie udało się usunąć konta.'); return; }
+    setTarget(null); setTyped('');
+    onRefresh();
+  }
+
+  const confirmWord = (target?.email || target?.full_name || '').trim();
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2 flex-wrap">
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Szukaj: imię, e-mail, telefon"
+          className="input-field flex-1 min-w-[200px]" />
+        <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} className="input-field w-auto">
+          <option value="">Wszyscy ({users.length})</option>
+          {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      {msg && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{msg}</div>}
+      <div className="card divide-y divide-slate-100">
+        {list.length === 0 && <p className="p-6 text-center text-sm text-slate-400">Brak użytkowników.</p>}
+        {list.map(u => (
+          <div key={u.id} className="p-4 flex flex-wrap items-center gap-3 justify-between">
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-800 truncate">{u.full_name || '—'}</p>
+              <p className="text-xs text-slate-500 truncate">{u.email || '—'}{u.phone ? ` · ${u.phone}` : ''}</p>
+              <p className="text-xs text-slate-400">Od {fmtDate(u.created_at)}</p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {isOwner && u.role !== 'owner' ? (
+                <select value={u.role} onChange={e => setRole(u, e.target.value)} className="input-field w-auto text-xs py-1.5">
+                  <option value="client">Klient</option>
+                  <option value="cleaner">Sprzątaczka</option>
+                  <option value="manager">Manager</option>
+                </select>
+              ) : (
+                <span className="text-xs font-semibold px-2 py-1 rounded-lg bg-slate-100 text-slate-600">{ROLE_LABEL[u.role] || u.role}</span>
+              )}
+              {isOwner && u.role !== 'owner' && (
+                <button onClick={() => { setTarget(u); setTyped(''); setMsg(''); }} className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50">
+                  Usuń
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {target && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full space-y-4">
+            <h3 className="text-lg font-bold text-slate-800">Usunąć to konto?</h3>
+            <p className="text-sm text-slate-600">
+              <strong>{target.full_name || target.email}</strong> zostanie usunięty razem z zamówieniami, adresami,
+              ocenami i pakietami. Tego nie można cofnąć.
+            </p>
+            <p className="text-xs text-slate-500">Dla potwierdzenia wpisz: <strong>{confirmWord}</strong></p>
+            <input value={typed} onChange={e => setTyped(e.target.value)} className="input-field" autoFocus />
+            {msg && <p className="text-sm text-red-600">{msg}</p>}
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setTarget(null)} className="px-4 py-2 text-sm font-semibold rounded-xl border border-slate-200">Anuluj</button>
+              <button onClick={doDelete} disabled={busy || typed.trim().toLowerCase() !== confirmWord.toLowerCase()}
+                className="px-4 py-2 text-sm font-semibold rounded-xl bg-red-600 text-white disabled:opacity-40">
+                {busy ? 'Usuwam...' : 'Usuń na zawsze'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

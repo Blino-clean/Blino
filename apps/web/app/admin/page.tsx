@@ -14,6 +14,7 @@ export default async function AdminPage() {
   let bookings = [];
   let cleaners = [];
   let profile = null;
+  let users = [];
 
   try {
     const { data: { user } } = await supabase.auth.getUser();
@@ -34,6 +35,13 @@ export default async function AdminPage() {
     cleaners = data || [];
   } catch {}
 
+  try {
+    const { data } = await supabase.from('profiles')
+      .select('id, full_name, email, phone, role, created_at')
+      .order('created_at', { ascending: false }).limit(500);
+    users = data || [];
+  } catch {}
+
   const today = new Date().toISOString().slice(0, 10);
   const thisMonth = new Date().toISOString().slice(0, 7);
 
@@ -48,5 +56,5 @@ export default async function AdminPage() {
 
   const stats = { todayCount, monthRevenue, monthPayout, monthCommission };
 
-  return <AdminClient profile={profile} bookings={bookings} cleaners={cleaners} stats={stats} />;
+  return <AdminClient profile={profile} bookings={bookings} cleaners={cleaners} users={users} stats={stats} />;
 }
