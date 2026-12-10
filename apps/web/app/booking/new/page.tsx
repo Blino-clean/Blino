@@ -215,6 +215,21 @@ function NewBookingPage() {
       .limit(1)
       .single();
 
+    // Klient z pakietem (zamówienie nie na dziś) → strona płatności z przyciskiem "Użyj pakietu"
+    if (newBooking?.id && !isSameDay) {
+      const { data: pk } = await supabase
+        .from('v_client_package_summary')
+        .select('remaining')
+        .eq('client_id', userData.user?.id)
+        .eq('status', 'active');
+      const left = (pk ?? []).reduce((sum: number, x: any) => sum + (x.remaining ?? 0), 0);
+      if (left > 0) {
+        setLoading(false);
+        router.push(`/booking/pay/${newBooking.id}`);
+        return;
+      }
+    }
+
     if (newBooking?.id) {
       await supabase.from('bookings')
         .update({ status: 'paid', paid_at: new Date().toISOString() })
@@ -250,6 +265,19 @@ function NewBookingPage() {
     e.preventDefault();
     if (!addrForm.street || !addrForm.city || !addrForm.district) { setAddrError("Podaj ulicę, miasto i dzielnicę."); return; }
     setAddrSaving(true);
+    try {
+      const vr = await fetch('/api/address/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ street: addrForm.street, city: addrForm.city, district: addrForm.district }),
+      });
+      const v = await vr.json();
+      if (v.status === 'mismatch') {
+        setAddrError(`Ta ulica leży w dzielnicy: ${v.actual}, a wybrano: ${addrForm.district}. Popraw dzielnicę lub ulicę.`);
+        setAddrSaving(false);
+        return;
+      }
+    } catch {}
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     const { error: err } = await supabase.from("client_addresses").insert({
