@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AlertsBar, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
@@ -78,6 +78,15 @@ export default function AdminClient({
   const supabase = getSupabaseClient();
   const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'complaints' | 'settings' | 'audit'>('bookings');
   const [grantSearch, setGrantSearch] = useState('');
+  const [pkgList, setPkgList] = useState<any[]>([]);
+  async function loadPkgList() {
+    const { data } = await supabase
+      .from('client_packages')
+      .select('id, client_id, package_def_id, total_cleanings, used_cleanings, status, purchased_at, notes')
+      .order('purchased_at', { ascending: false });
+    setPkgList(data ?? []);
+  }
+  useEffect(() => { if (tab === 'packages') loadPkgList(); }, [tab]);
   const [grantPkgClient, setGrantPkgClient] = useState('');
   const [grantPkgType, setGrantPkgType] = useState('pkg_5');
   const [grantPkgNote, setGrantPkgNote] = useState('');
@@ -459,6 +468,7 @@ export default function AdminClient({
                     } else {
                       setGrantPkgMsg(`✅ Pakiet przyznany! (${def.cleanings} sprzątań dla klienta ${grantPkgClient.substring(0,8)}...)`);
                       setGrantPkgClient('');
+                      loadPkgList();
                       setGrantPkgNote('');
                     }
                   }}
@@ -469,6 +479,63 @@ export default function AdminClient({
               </div>
             </div>
 
+
+            <div className="card p-5">
+              <h3 className="font-bold text-slate-800 mb-3">Klienci z pakietami ({pkgList.length})</h3>
+              {pkgList.length === 0 ? (
+                <p className="text-sm text-slate-400">Brak przyznanych pakietów.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-slate-400 border-b border-slate-100">
+                        <th className="py-2 pr-3">Klient</th>
+                        <th className="py-2 pr-3">Pakiet</th>
+                        <th className="py-2 pr-3">Zużycie</th>
+                        <th className="py-2 pr-3">Status</th>
+                        <th className="py-2">Data</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pkgList.map(p => {
+                        const u = users.find(x => x.id === p.client_id);
+                        const pct = p.total_cleanings ? Math.round((p.used_cleanings / p.total_cleanings) * 100) : 0;
+                        return (
+                          <tr key={p.id} className="border-b border-slate-50 align-top">
+                            <td className="py-2 pr-3">
+                              <div className="font-semibold text-slate-800">{u?.full_name || 'Bez nazwy'}</div>
+                              <div className="text-xs text-slate-400">{u?.email ?? p.client_id.substring(0, 8)}</div>
+                            </td>
+                            <td className="py-2 pr-3 text-slate-600">
+                              {p.package_def_id}
+                              {p.notes && <div className="text-xs text-slate-400">{p.notes}</div>}
+                            </td>
+                            <td className="py-2 pr-3 min-w-[120px]">
+                              <div className="text-slate-800 font-medium">{p.used_cleanings} / {p.total_cleanings}</div>
+                              <div className="h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
+                                <div className="h-full bg-[#0E9E7A]" style={{ width: `${pct}%` }} />
+                              </div>
+                              <div className="text-xs text-slate-400 mt-0.5">zostało {p.total_cleanings - p.used_cleanings}</div>
+                            </td>
+                            <td className="py-2 pr-3">
+                              <span className={`text-xs px-2 py-0.5 rounded-full ${
+                                p.status === 'active' ? 'bg-green-100 text-green-800'
+                                : p.status === 'exhausted' ? 'bg-slate-100 text-slate-600'
+                                : 'bg-red-100 text-red-700'}`}>
+                                {p.status === 'active' ? 'aktywny' : p.status === 'exhausted' ? 'wykorzystany' : 'anulowany'}
+                              </span>
+                            </td>
+                            <td className="py-2 text-xs text-slate-400 whitespace-nowrap">
+                              {p.purchased_at ? new Date(p.purchased_at).toLocaleDateString('pl-PL') : ''}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
