@@ -63,6 +63,10 @@ function RegisterPage() {
     setError('');
 
     if (!fullName.trim()) { setError(t('error_name_required')); return; }
+    if (role === 'cleaner') {
+      const digits = phone.replace(/[^\d]/g, '').replace(/^48(?=\d{9}$)/, '');
+      if (digits.length !== 9) { setError('Podaj poprawny numer telefonu (9 cyfr), np. +48 500 000 000.'); return; }
+    }
     if (password.length < 8) { setError(t('error_password_short')); return; }
     if (password !== confirm) { setError(t('error_password_mismatch')); return; }
     if (siteKey && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); return; }
@@ -196,10 +200,13 @@ function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                {t('field_phone')} <span className="text-slate-400 font-normal">({t('field_optional')})</span>
+                {t('field_phone')} {role === 'cleaner'
+                  ? <span className="text-red-500 font-normal">*</span>
+                  : <span className="text-slate-400 font-normal">({t('field_optional')})</span>}
               </label>
               <input
                 type="tel"
+                required={role === 'cleaner'}
                 value={phone}
                 onChange={e => setPhone(e.target.value)}
                 placeholder="+48 500 000 000"
