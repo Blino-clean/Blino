@@ -145,31 +145,7 @@ function RegisterPage() {
         <div className="card p-8">
           <h2 className="text-xl font-bold text-slate-800 mb-5">{t('register_title')}</h2>
 
-          {/* Role switcher */}
-          <div className="flex rounded-xl border border-slate-200 p-1 mb-6 bg-slate-50">
-            <button
-              type="button"
-              onClick={() => setRole('client')}
-              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
-                role === 'client'
-                  ? 'bg-white text-[#13274F] shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              {t('role_client')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('cleaner')}
-              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
-                role === 'cleaner'
-                  ? 'bg-white text-green-600 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              {t('role_cleaner')}
-            </button>
-          </div>
+          {/* Rola wynika z adresu: /register (klient) lub /register?role=cleaner (sprzątaczka) */}
 
           {/* Cleaner info box */}
           {role === 'cleaner' && (
