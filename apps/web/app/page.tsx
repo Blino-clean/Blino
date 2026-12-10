@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { BlinoLogo } from '../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../lib/supabase-client';
+import { useSettings } from '../lib/useSettings';
 
-const RATE = 75;
 const MIN_DATE = () => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -329,6 +329,7 @@ const T = {
 
 
 export default function LandingPage() {
+  const { rate: RATE } = useSettings();
   const router = useRouter();
   const supabase = getSupabaseClient();
 

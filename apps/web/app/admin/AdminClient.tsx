@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { AlertsBar, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 
@@ -75,7 +76,7 @@ export default function AdminClient({
 }) {
   const router = useRouter();
   const supabase = getSupabaseClient();
-  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users'>('bookings');
+  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'complaints' | 'settings' | 'audit'>('bookings');
   const [grantPkgClient, setGrantPkgClient] = useState('');
   const [grantPkgType, setGrantPkgType] = useState('pkg_5');
   const [grantPkgNote, setGrantPkgNote] = useState('');
@@ -162,9 +163,11 @@ export default function AdminClient({
           <KpiCard label="Prowizja (mies.)" value={fmt(stats.monthCommission)} sub="18% Blino" color="green" />
         </div>
 
+        <AlertsBar bookings={bookings} supabase={supabase} onSelectBooking={(b: any) => { setTab('bookings'); setSelectedBooking(b); }} onOpenTab={(t: string) => setTab(t as any)} />
+
         {/* Tabs */}
         <div className="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
-          {(['bookings', 'cleaners', 'finance', 'packages', 'users'] as const).map(t => (
+          {(['bookings', 'refunds', 'verify', 'complaints', 'cleaners', 'finance', 'packages', 'users', 'settings', 'audit'] as const).map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -172,7 +175,7 @@ export default function AdminClient({
                 tab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
               }`}
             >
-              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : t === 'packages' ? '🎁 Pakiety' : '👥 Użytkownicy'}
+              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : t === 'packages' ? '🎁 Pakiety' : t === 'users' ? '👥 Użytkownicy' : t === 'refunds' ? '💸 Zwroty' : t === 'verify' ? '✅ Weryfikacja' : t === 'complaints' ? '⚠️ Reklamacje' : t === 'settings' ? '⚙️ Ustawienia' : '📜 Dziennik'}
             </button>
           ))}
         </div>
@@ -342,6 +345,13 @@ export default function AdminClient({
         )}
 
         {/* PACKAGES TAB */}
+        {tab === 'refunds' && <RefundsTab supabase={supabase} />}
+        {tab === 'verify' && <VerifyTab supabase={supabase} />}
+        {tab === 'complaints' && <ComplaintsTab supabase={supabase} />}
+        {tab === 'settings' && <SettingsTab supabase={supabase} isOwner={profile?.role === 'owner'} />}
+        {tab === 'audit' && <AuditTab supabase={supabase} />}
+        {tab === 'finance' && <ExportCsv supabase={supabase} />}
+
         {tab === 'users' && (
           <UsersTab users={users} isOwner={profile?.role === 'owner'} supabase={supabase} onRefresh={() => router.refresh()} />
         )}

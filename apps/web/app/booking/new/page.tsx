@@ -6,12 +6,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
 import Image from 'next/image';
 import { CITIES, getDistrictsByCity } from '../../../lib/cities';
+import { useSettings } from '../../../lib/useSettings';
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
-const RATE = 75;
 const SUPPLIES_FEE = 20;
-const SAME_DAY_FEE = 30;        // dopłata za rezerwację na dziś (zł)
-const SAME_DAY_LEAD_MIN = 120;  // minimalne wyprzedzenie dla rezerwacji na dziś (min)
+// Stawka, dopłata za dziś i udział sprzątaczki pochodzą z ustawień (panel admina -> Ustawienia)
 
 // Data lokalna jako YYYY-MM-DD (toISOString cofał dzień w strefach na wschód od UTC)
 function toISODate(d: Date) {
@@ -56,6 +55,7 @@ export default function NewBookingPageWrapper() {
 type Step = 'service' | 'address' | 'datetime' | 'cleaner' | 'summary';
 
 function NewBookingPage() {
+  const { rate: RATE, sameDayFee: SAME_DAY_FEE, sameDayLeadMin: SAME_DAY_LEAD_MIN, cleanerShare } = useSettings();
   const router = useRouter();
   const params = useSearchParams();
   const supabase = getSupabaseClient();
@@ -191,7 +191,7 @@ function NewBookingPage() {
       scheduled_time: time,
       duration_hours: hours,
       total_price: price,
-      cleaner_price: price * 0.82,
+      cleaner_price: price * cleanerShare,
       status: 'pending_payment',
       supplies_by_cleaner: suppliesOption === 'cleaner',
       preferred_cleaner_id: selectedCleanerId || null,

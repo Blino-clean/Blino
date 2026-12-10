@@ -497,6 +497,12 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
   const [cancelling, setCancelling] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [cancelError, setCancelError] = useState(false);
+  const [showComplaint, setShowComplaint] = useState(false);
+  const [cCategory, setCCategory] = useState('quality');
+  const [cText, setCText] = useState('');
+  const [cBusy, setCBusy] = useState(false);
+  const [cMsg, setCMsg] = useState('');
+  const [cDone, setCDone] = useState(false);
   const [quote, setQuote] = useState<{ fee: number; refund: number; packageBack: boolean; isPackage: boolean } | null>(null);
 
   // Podglad oplaty przed potwierdzeniem (dry run - nic nie zmienia)
@@ -605,6 +611,11 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
               ★ {t('rate')}
             </button>
           )}
+          {['completed', 'in_progress', 'confirmed', 'assigned', 'paid'].includes(b.status) && (
+            <button onClick={() => { setShowComplaint(true); setCDone(false); setCMsg(''); }} className="text-xs text-slate-500 font-semibold hover:text-slate-700">
+              Zgłoś problem
+            </button>
+          )}
           {b.status === 'completed' && (
             <button className="text-xs text-[#0E9E7A] font-semibold hover:text-[#13274F]">
               {t('reorder')}
@@ -625,6 +636,43 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
           )}
         </div>
       </div>
+
+      {showComplaint && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl p-6">
+            <h3 className="font-bold text-slate-800 mb-3">Zgłoś problem</h3>
+            {cDone ? (
+              <>
+                <p className="text-sm text-slate-600 mb-5">Dziękujemy. Zgłoszenie dotarło do nas i odezwiemy się najszybciej, jak to możliwe.</p>
+                <button onClick={() => { setShowComplaint(false); setCText(''); }} className="btn-primary">Zamknij</button>
+              </>
+            ) : (
+              <>
+                <select value={cCategory} onChange={e => setCCategory(e.target.value)} className="input-field mb-3">
+                  <option value="quality">Jakość sprzątania</option>
+                  <option value="damage">Uszkodzenie</option>
+                  <option value="late">Spóźnienie lub nieobecność</option>
+                  <option value="billing">Płatność</option>
+                  <option value="other">Inne</option>
+                </select>
+                <textarea value={cText} onChange={e => setCText(e.target.value)} rows={4} maxLength={2000}
+                  placeholder="Opisz, co się stało (min. 5 znaków)" className="input-field mb-3" />
+                {cMsg && <p className="text-sm text-red-600 mb-3">{cMsg}</p>}
+                <div className="flex gap-2">
+                  <button onClick={() => setShowComplaint(false)} className="flex-1 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Anuluj</button>
+                  <button disabled={cBusy || cText.trim().length < 5} onClick={async () => {
+                    setCBusy(true); setCMsg('');
+                    const { error } = await supabase.from('complaints').insert({ booking_id: b.id, category: cCategory, message: cText.trim() });
+                    setCBusy(false);
+                    if (error) { setCMsg('Nie udało się wysłać zgłoszenia. Spróbuj ponownie.'); return; }
+                    setCDone(true);
+                  }} className="flex-1 py-3 rounded-xl bg-[#0E9E7A] text-white text-sm font-semibold disabled:opacity-40">{cBusy ? 'Wysyłam...' : 'Wyślij'}</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {showConfirm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
