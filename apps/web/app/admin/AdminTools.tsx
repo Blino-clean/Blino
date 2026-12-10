@@ -332,6 +332,26 @@ const ACTION_LABEL: Record<string, string> = {
   complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
 };
 
+const ROLE_PL: Record<string, string> = { owner: 'właściciel', manager: 'administrator', cleaner: 'sprzątaczka', client: 'klient' };
+const CAT_PL: Record<string, string> = { other: 'inne', quality: 'jakość sprzątania', late: 'spóźnienie', damage: 'szkoda', payment: 'płatność' };
+
+function auditLines(l: any): string[] {
+  const d = l.details || {};
+  const out: string[] = [];
+  if (d.target_name || d.target_email) {
+    const who = [d.target_name || 'bez imienia', d.target_role ? `(${ROLE_PL[d.target_role] || d.target_role})` : ''].filter(Boolean).join(' ');
+    out.push(`Dotyczy: ${who}${d.target_email ? ` · ${d.target_email}` : ''}${d.target_phone ? ` · tel. ${d.target_phone}` : ''}`);
+  }
+  if (d.email && !d.target_email) out.push(`Konto: ${d.email}${d.role ? ` (${ROLE_PL[d.role] || d.role})` : ''}`);
+  if (d.from && d.to) out.push(`Rola: ${ROLE_PL[d.from] || d.from} → ${ROLE_PL[d.to] || d.to}`);
+  if (d.booking_date) out.push(`Zlecenie: ${d.booking_date} ${String(d.booking_time || '').slice(0, 5)} · ${SERVICE[d.booking_service] || d.booking_service || ''} · klient: ${d.booking_client || '—'}`);
+  if (d.amount != null) out.push(`Kwota zwrotu: ${d.amount} zł`);
+  if (d.complaint_author || d.complaint_category) out.push(`Reklamacja od: ${d.complaint_author || '—'}${d.complaint_author_email ? ` · ${d.complaint_author_email}` : ''} · kategoria: ${CAT_PL[d.complaint_category] || d.complaint_category || '—'}`);
+  if (d.setting_label || (d.old != null && d.new != null)) out.push(`${d.setting_label || l.target}: ${d.old} → ${d.new}`);
+  if (out.length === 0 && l.target) out.push(`ID: ${l.target}`);
+  return out;
+}
+
 export function AuditTab({ supabase }: { supabase: any }) {
   const { data, loading, error } = useLoad<any[]>(async () => {
     const { data, error } = await supabase.from('admin_audit_log')
@@ -347,8 +367,12 @@ export function AuditTab({ supabase }: { supabase: any }) {
         {!loading && (data || []).length === 0 && <Empty text="Brak wpisów." />}
         {(data || []).map(l => (
           <div key={l.id} className="p-3 text-sm">
-            <p className="text-slate-800"><strong>{ACTION_LABEL[l.action] || l.action}</strong> · {l.actor_name || 'system'}</p>
-            <p className="text-xs text-slate-400 break-all">{fmtStamp(l.created_at)}{l.target ? ` · ${l.target}` : ''}{l.details && Object.keys(l.details).length ? ` · ${JSON.stringify(l.details)}` : ''}</p>
+            <p className="text-slate-800">
+              <strong>{ACTION_LABEL[l.action] || l.action}</strong>
+              {' · wykonał: '}{l.actor_name || 'system'}{l.details?.actor_role ? ` (${ROLE_PL[l.details.actor_role] || l.details.actor_role})` : ''}
+            </p>
+            {auditLines(l).map((t, i) => <p key={i} className="text-xs text-slate-600 break-words">{t}</p>)}
+            <p className="text-xs text-slate-400">{fmtStamp(l.created_at)}</p>
           </div>
         ))}
       </div>
