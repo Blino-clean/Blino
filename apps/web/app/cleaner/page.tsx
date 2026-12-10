@@ -12,6 +12,7 @@ export default async function CleanerPage() {
   );
 
   let profile = null;
+  let verified = false;
   let bookings = [];
   let calendarEvents = [];
   let reports = [];
@@ -28,6 +29,10 @@ export default async function CleanerPage() {
 
     if (!profileData || profileData.role !== 'cleaner') redirect('/dashboard');
     profile = profileData;
+    try {
+      const { data: cp } = await supabase.from('cleaner_profiles').select('is_verified').eq('user_id', user.id).maybeSingle();
+      verified = !!cp?.is_verified;
+    } catch {}
   } catch { redirect('/login'); }
 
   try {
@@ -62,6 +67,7 @@ export default async function CleanerPage() {
   return (
     <CleanerClient
       profile={profile}
+      verified={verified}
       bookings={bookings}
       calendarEvents={calendarEvents}
       reports={reports}

@@ -70,13 +70,21 @@ Deno.serve(async (req: Request) => {
     const alreadyOffered = new Set((existingOffers ?? []).map((o: any) => o.cleaner_id));
 
     // ── 3. Aktywne sprzątaczki ─────────────────────────────────────────────
-    const { data: cleaners } = await supabase
+    const { data: allCleaners } = await supabase
       .from('profiles')
       .select('id, full_name, cities, districts, bio, rating, is_active')
       .eq('role', 'cleaner')
       .eq('is_active', true);
 
-    if (!cleaners?.length) {
+    // Tylko sprzątaczki zatwierdzone przez admina (cleaner_profiles.is_verified)
+    const { data: verifiedRows } = await supabase
+      .from('cleaner_profiles')
+      .select('user_id')
+      .eq('is_verified', true);
+    const verifiedIds = new Set((verifiedRows ?? []).map((r: any) => r.user_id));
+    const cleaners = (allCleaners ?? []).filter((c: any) => verifiedIds.has(c.id));
+
+    if (!cleaners.length) {
       console.warn('[assign-cleaner] no active cleaners');
       return new Response(JSON.stringify({ ok: false, reason: 'no_cleaners' }), { headers: corsHeaders });
     }

@@ -43,7 +43,7 @@ const WARSAW_DISTRICTS = [
   'Wilanów','Włochy','Wola','Żoliborz',
 ];
 
-export default function CleanerClient({ profile, bookings, calendarEvents: initEvents, reports: initReports }) {
+export default function CleanerClient({ profile, verified = true, bookings, calendarEvents: initEvents, reports: initReports }: any) {
   const supabase = getSupabaseClient();
   const [tab, setTab] = useState<'bookings'|'calendar'|'reports'|'earnings'|'settings'>('bookings');
   const [bookingTab, setBookingTab] = useState<'upcoming'|'history'>('upcoming');
@@ -218,6 +218,12 @@ export default function CleanerClient({ profile, bookings, calendarEvents: initE
           </div>
         </div>
       </header>
+
+      {!verified && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-3 text-center">
+          Twój profil czeka na zatwierdzenie przez zespół Blino. Zlecenia zaczniesz dostawać po zatwierdzeniu.
+        </div>
+      )}
 
       <div className="bg-gradient-to-br from-blue-600 to-blue-700 text-white px-4 py-6">
         <div className="max-w-lg mx-auto">
