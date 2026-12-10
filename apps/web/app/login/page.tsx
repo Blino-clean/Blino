@@ -1,6 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import { useState } from 'react';
+import { Turnstile, TURNSTILE_ENABLED, resetTurnstile } from '../../components/Turnstile';
 import Link from 'next/link';
 import { BlinoLogo } from '../../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
@@ -17,14 +18,20 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (TURNSTILE_ENABLED && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); return; }
     setLoading(true);
     setError('');
-    const { error, data } = await supabase.auth.signInWithPassword({ email, password });
+    const { error, data } = await supabase.auth.signInWithPassword({
+      email: email.trim(), password,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
+    });
     if (error) {
-      setError(t('login_error'));
+      resetTurnstile(); setCaptchaToken('');
+      setError(/captcha/i.test(error.message) ? 'Weryfikacja nie powiodła się. Spróbuj ponownie.' : t('login_error'));
       setLoading(false);
       return;
     }
@@ -85,6 +92,8 @@ export default function LoginPage() {
                 className="input-field"
               />
             </div>
+            <Turnstile onToken={setCaptchaToken} />
+
             <button type="submit" disabled={loading} className="btn-primary mt-2">
               {loading ? (
                 <span className="flex items-center justify-center gap-2">

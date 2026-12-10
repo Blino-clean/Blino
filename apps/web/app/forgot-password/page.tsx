@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Turnstile, TURNSTILE_ENABLED, resetTurnstile } from '../../components/Turnstile';
 import { createBrowserClient } from '@supabase/ssr';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
@@ -10,6 +11,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
   const [sent, setSent] = useState(false);
 
   const supabase = createBrowserClient(
@@ -19,11 +21,14 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (TURNSTILE_ENABLED && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); return; }
     setLoading(true);
     setError('');
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/reset-password`,
+      ...(captchaToken ? { captchaToken } : {}),
     });
+    resetTurnstile(); setCaptchaToken('');
     setLoading(false);
     if (error) {
       setError(t('forgot_error'));
@@ -75,6 +80,8 @@ export default function ForgotPasswordPage() {
                 {error && (
                   <p className="text-sm text-red-600">{error}</p>
                 )}
+
+                <Turnstile onToken={setCaptchaToken} />
 
                 <button
                   type="submit"
