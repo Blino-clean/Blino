@@ -31,6 +31,8 @@ export default function PayBookingPage() {
   const [usingPackage,     setUsingPackage]     = useState(false);
   const [packageSuccess,   setPackageSuccess]   = useState(false);
   const [sameDay,          setSameDay]          = useState(false);
+  const [packageUsed,      setPackageUsed]      = useState(false);
+  const [surchargeMsg,     setSurchargeMsg]     = useState('');
 
   function getServiceLabel(type: string) {
     const map: Record<string, string> = {
@@ -48,7 +50,7 @@ export default function PayBookingPage() {
 
       const { data: b } = await supabase
         .from('bookings')
-        .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at')
+        .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, notes')
         .eq('id', bookingId)
         .eq('client_id', data.user.id)
         .single();
@@ -59,12 +61,14 @@ export default function PayBookingPage() {
 
       const { data: pkgs } = await supabase
         .from('v_client_package_summary')
-        .select('remaining')
+        .select('remaining, hours_per_cleaning')
         .eq('client_id', data.user.id)
-        .eq('status', 'active');
+        .eq('status', 'active')
+        .eq('hours_per_cleaning', b.duration_hours);
 
       const createdDay = new Date(b.created_at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
       setSameDay(createdDay === b.scheduled_date);
+      setPackageUsed(String(b.notes ?? '').includes('[pakiet:'));
       const total = (pkgs ?? []).reduce((s: number, p: any) => s + (p.remaining ?? 0), 0);
       setPackageBalance(total);
 
@@ -108,8 +112,18 @@ export default function PayBookingPage() {
       const result = Array.isArray(data) ? data[0] : data;
       if (!result?.ok) throw new Error('Brak dostępnych sprzątań w pakiecie');
 
-      setPackageSuccess(true);
       setPackageBalance(result.remaining ?? 0);
+
+      if (Number(result.surcharge) > 0) {
+        // Zamówienie na dziś: sprzątanie zeszło z pakietu, zostaje dopłata do zapłaty osobno
+        setPackageUsed(true);
+        setBooking((b: any) => ({ ...b, total_price: Number(result.surcharge) }));
+        setSurchargeMsg(`Sprzątanie pobrano z pakietu. Pozostaje dopłata za zamówienie na dziś: ${Number(result.surcharge).toFixed(2)} zł.`);
+        generateToken(booking.id);
+        return;
+      }
+
+      setPackageSuccess(true);
 
       try {
         await fetch('/api/booking/assign', {
@@ -198,13 +212,11 @@ export default function PayBookingPage() {
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{error}</div>
           )}
 
-          {packageBalance > 0 && sameDay && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl px-4 py-3">
-              Zamówienia na dziś (z dopłatą) opłacasz kartą/BLIK-iem. Pakiet możesz wykorzystać przy zamówieniach na kolejne dni.
-            </div>
+          {surchargeMsg && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">{surchargeMsg}</div>
           )}
 
-          {packageBalance > 0 && !sameDay && (
+          {packageBalance > 0 && !packageUsed && (
             <div className="bg-green-50 border-2 border-green-300 rounded-xl p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <span className="text-xl">🌿</span>
@@ -231,7 +243,7 @@ export default function PayBookingPage() {
             </div>
           )}
 
-          {packageBalance > 0 && !sameDay && (
+          {packageBalance > 0 && !packageUsed && (
             <div className="flex items-center gap-3">
               <div className="flex-1 h-px bg-slate-200" />
               <span className="text-xs text-slate-400">{t('bpay_or_pay')}</span>

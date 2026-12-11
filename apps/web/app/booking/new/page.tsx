@@ -216,12 +216,13 @@ function NewBookingPage() {
       .single();
 
     // Klient z pakietem (zamówienie nie na dziś) → strona płatności z przyciskiem "Użyj pakietu"
-    if (newBooking?.id && !isSameDay) {
+    if (newBooking?.id) {
       const { data: pk } = await supabase
         .from('v_client_package_summary')
         .select('remaining')
         .eq('client_id', userData.user?.id)
-        .eq('status', 'active');
+        .eq('status', 'active')
+        .eq('hours_per_cleaning', hours);
       const left = (pk ?? []).reduce((sum: number, x: any) => sum + (x.remaining ?? 0), 0);
       if (left > 0) {
         setLoading(false);

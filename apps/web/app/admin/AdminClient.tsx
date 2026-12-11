@@ -82,7 +82,7 @@ export default function AdminClient({
   async function loadPkgList() {
     const { data } = await supabase
       .from('client_packages')
-      .select('id, client_id, package_def_id, total_cleanings, used_cleanings, status, purchased_at, notes')
+      .select('id, client_id, package_def_id, total_cleanings, used_cleanings, hours_per_cleaning, status, purchased_at, notes')
       .order('purchased_at', { ascending: false });
     setPkgList(data ?? []);
   }
@@ -507,7 +507,7 @@ export default function AdminClient({
                               <div className="text-xs text-slate-400">{u?.email ?? p.client_id.substring(0, 8)}</div>
                             </td>
                             <td className="py-2 pr-3 text-slate-600">
-                              {p.package_def_id}
+                              {p.total_cleanings} × {p.hours_per_cleaning ?? 3} h
                               {p.notes && <div className="text-xs text-slate-400">{p.notes}</div>}
                             </td>
                             <td className="py-2 pr-3 min-w-[120px]">

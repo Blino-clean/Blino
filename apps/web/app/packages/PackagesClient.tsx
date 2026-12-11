@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@supabase/ssr';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
+import { useSettings } from '../../lib/useSettings';
 
 interface PackageDef {
   id: string;
@@ -26,6 +27,7 @@ interface MyPackage {
   status: string;
   purchased_at: string;
   remaining_value: number;
+  hours_per_cleaning?: number;
 }
 
 interface Props {
@@ -52,30 +54,30 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
 
-  const handleBuy = async (pkg: PackageDef) => {
-    setBuying(pkg.id);
+  const { rate } = useSettings();
+  const [count, setCount] = useState(10);
+  const [hours, setHours] = useState(2);
+  const discount = count >= 20 ? 0.11 : count >= 10 ? 0.08 : count >= 5 ? 0.05 : 0;
+  const base = hours * rate;
+  const each = Math.round(base * (1 - discount) * 100) / 100;
+  const total = Math.round(each * count * 100) / 100;
+  const saving = Math.round((base * count - total) * 100) / 100;
+
+  const handleBuyCustom = async () => {
+    setBuying('custom');
     setError(null);
     setSuccess(null);
     try {
-      const { data, error: insertErr } = await supabase
-        .from('client_packages')
-        .insert({
-          client_id: userId, package_def_id: pkg.id,
-          total_cleanings: pkg.cleanings, used_cleanings: 0,
-          price_each: pkg.price_each, total_paid: pkg.total_price,
-          status: 'active', notes: '[TEST MODE] zakup bez płatności',
-        })
-        .select().single();
-      if (insertErr) throw insertErr;
+      const { data, error: rpcErr } = await supabase.rpc('buy_package', { p_cleanings: count, p_hours: hours });
+      if (rpcErr) throw rpcErr;
       setLocalPackages(prev => [{
-        package_id: data.id, package_name: pkg.name,
-        total_cleanings: pkg.cleanings, used_cleanings: 0,
-        remaining: pkg.cleanings, price_each: pkg.price_each,
-        total_paid: pkg.total_price, status: 'active',
-        purchased_at: data.purchased_at,
-        remaining_value: pkg.cleanings * pkg.price_each,
+        package_id: data.id, package_name: `Pakiet ${count} × ${hours} h`,
+        total_cleanings: count, used_cleanings: 0, remaining: count,
+        price_each: data.price_each, total_paid: data.total, status: 'active',
+        purchased_at: new Date().toISOString(),
+        remaining_value: count * data.price_each, hours_per_cleaning: hours,
       }, ...prev]);
-      setSuccess(`✅ ${pkgName(pkg.cleanings)} — ${pkg.cleanings} ${t('cleanings_available')}`);
+      setSuccess(`✅ Pakiet ${count} × ${hours} h — ${count} ${t('cleanings_available')}`);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -126,7 +128,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
             {activePackages.map(pkg => (
               <div key={pkg.package_id} className="mt-3">
                 <div className="flex justify-between text-xs text-green-700 mb-1">
-                  <span>{pkgName(pkg.total_cleanings)}</span>
+                  <span>{pkg.total_cleanings} × {pkg.hours_per_cleaning ?? 3} h</span>
                   <span>{pkg.remaining} / {pkg.total_cleanings}</span>
                 </div>
                 <div className="h-2 bg-green-200 rounded-full overflow-hidden">
@@ -145,44 +147,43 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
           <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
             {t('available_packages')}
           </h2>
-          <div className="space-y-3">
-            {packageDefs.map((pkg, i) => {
-              const isPopular = i === 1;
-              const isBest = i === 2;
-              return (
-                <div key={pkg.id} className={`bg-white rounded-2xl border-2 p-5 relative overflow-hidden transition-shadow hover:shadow-md ${
-                  isPopular ? 'border-[#0E9E7A]' : isBest ? 'border-purple-400' : 'border-gray-200'}`}>
-                  {isPopular && <div className="absolute top-0 right-0 bg-[#0E9E7A] text-white text-xs font-bold px-3 py-1 rounded-bl-xl">{t('most_popular')}</div>}
-                  {isBest && <div className="absolute top-0 right-0 bg-purple-500 text-white text-xs font-bold px-3 py-1 rounded-bl-xl">{t('best_price')}</div>}
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-lg font-bold text-gray-900">{pkgName(pkg.cleanings)}</p>
-                      <p className="text-sm text-gray-500 mt-0.5">{pkg.price_each} {t('per_cleaning')}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold text-gray-900">{pkg.total_price} zł</p>
-                      <p className="text-xs text-green-600 font-medium">{t('you_save')} {pkg.saving} zł</p>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full">🧹 {pkg.cleanings}x</span>
-                    <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full">📅 {t('no_expiry')}</span>
-                    <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full">🎁 {t('free_replace')}</span>
-                  </div>
-                  <button onClick={() => handleBuy(pkg)} disabled={buying === pkg.id}
-                    className={`mt-4 w-full py-3 rounded-xl font-semibold text-sm transition-all ${
-                      isPopular ? 'bg-[#0E9E7A] text-white hover:bg-[#0E9E7A] active:scale-95'
-                      : isBest ? 'bg-purple-500 text-white hover:bg-purple-600 active:scale-95'
-                      : 'bg-gray-900 text-white hover:bg-gray-700 active:scale-95'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}>
-                    {buying === pkg.id ? (
-                      <span className="flex items-center justify-center gap-2"><span className="animate-spin">⏳</span> {t('activating')}</span>
-                    ) : TEST_MODE ? `${t('activate_test')} — ${pkg.total_price} zł`
-                      : `${t('buy_package')} — ${pkg.total_price} zł`}
-                  </button>
-                </div>
-              );
-            })}
+          <div className="bg-white rounded-2xl border-2 border-[#0E9E7A] p-5 space-y-5">
+            <div>
+              <div className="flex justify-between items-baseline">
+                <label className="text-sm font-semibold text-gray-800">Liczba sprzątań</label>
+                <span className="text-2xl font-bold text-gray-900">{count}</span>
+              </div>
+              <input type="range" min={5} max={30} step={1} value={count}
+                onChange={e => setCount(Number(e.target.value))} className="w-full accent-[#0E9E7A] mt-2" />
+              <div className="flex justify-between text-xs text-gray-400"><span>5</span><span>30</span></div>
+            </div>
+            <div>
+              <div className="flex justify-between items-baseline">
+                <label className="text-sm font-semibold text-gray-800">Długość jednego sprzątania</label>
+                <span className="text-2xl font-bold text-gray-900">{hours} h</span>
+              </div>
+              <input type="range" min={1} max={8} step={1} value={hours}
+                onChange={e => setHours(Number(e.target.value))} className="w-full accent-[#0E9E7A] mt-2" />
+              <div className="flex justify-between text-xs text-gray-400"><span>1 h</span><span>8 h</span></div>
+            </div>
+            <div className="bg-gray-50 rounded-xl p-4 space-y-1.5 text-sm">
+              <div className="flex justify-between"><span className="text-gray-500">Jedno sprzątanie</span><span className="font-semibold text-gray-900">{each.toFixed(2)} zł</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Rabat za ilość</span><span className="font-semibold text-green-600">{Math.round(discount * 100)}%</span></div>
+              {saving > 0 && <div className="flex justify-between"><span className="text-gray-500">Oszczędzasz</span><span className="font-semibold text-green-600">{saving.toFixed(2)} zł</span></div>}
+              <div className="flex justify-between pt-2 border-t border-gray-200"><span className="font-semibold text-gray-800">Razem</span><span className="text-xl font-bold text-gray-900">{total.toFixed(2)} zł</span></div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full">🧹 {count} × {hours} h</span>
+              <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full">📅 {t('no_expiry')}</span>
+              <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full">🎁 {t('free_replace')}</span>
+            </div>
+            <p className="text-xs text-gray-400">Pakiet możesz wykorzystać na zamówienie trwające dokładnie {hours} {hours === 1 ? 'godzinę' : 'godz.'}</p>
+            <button onClick={handleBuyCustom} disabled={buying === 'custom'}
+              className="w-full py-3 rounded-xl font-semibold text-sm bg-[#0E9E7A] text-white hover:bg-[#0c8a6a] active:scale-95 disabled:opacity-50">
+              {buying === 'custom'
+                ? <span className="flex items-center justify-center gap-2"><span className="animate-spin">⏳</span> {t('activating')}</span>
+                : TEST_MODE ? `${t('activate_test')} — ${total.toFixed(2)} zł` : `${t('buy_package')} — ${total.toFixed(2)} zł`}
+            </button>
           </div>
         </div>
 
@@ -193,7 +194,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
               {localPackages.map(pkg => (
                 <div key={pkg.package_id} className="p-4 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-gray-900">{pkgName(pkg.total_cleanings)}</p>
+                    <p className="text-sm font-medium text-gray-900">{pkg.total_cleanings} × {pkg.hours_per_cleaning ?? 3} h</p>
                     <p className="text-xs text-gray-500 mt-0.5">
                       {new Date(pkg.purchased_at).toLocaleDateString(localeMap[lang] ?? 'pl-PL')} · {pkg.price_each} {t('pkg_per_cleaning')}
                     </p>
