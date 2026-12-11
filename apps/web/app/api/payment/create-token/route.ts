@@ -19,13 +19,17 @@ export async function POST(req: NextRequest) {
   if (!bookingId) return NextResponse.json({ error: 'Missing bookingId' }, { status: 400 });
 
   // Sprawdź booking
-  const { data: booking } = await supabaseAdmin
+  const { data: booking, error: bookingErr } = await supabaseAdmin
     .from('bookings')
     .select('id, total_price, status')
     .eq('id', bookingId)
     .single();
 
-  if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
+  if (bookingErr) console.error('[create-token] booking query:', bookingErr.message, bookingErr.code);
+  if (!booking) {
+    const hint = bookingErr?.message ? ` (${bookingErr.message})` : '';
+    return NextResponse.json({ error: `Booking not found${hint}` }, { status: 404 });
+  }
   if (booking.status !== 'pending_payment') {
     return NextResponse.json({ error: `Status: ${booking.status}` }, { status: 400 });
   }
