@@ -636,9 +636,15 @@ function NewBookingPage() {
                       <span className="font-medium text-slate-800">+{sameDayFee} zł</span>
                     </div>
                   )}
+                  {suppliesTotal > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-slate-500">{t('supplies_row')}</span>
+                      <span className="font-medium text-slate-800">+{suppliesTotal} zł</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center pt-2 border-t border-slate-100">
                     <span className="font-bold text-slate-800">Do zapłaty</span>
-                    <span className="text-xl font-bold text-[#0E9E7A]">{sameDayFee.toFixed(2)} zł</span>
+                    <span className="text-xl font-bold text-[#0E9E7A]">{(sameDayFee + suppliesTotal).toFixed(2)} zł</span>
                   </div>
                 </div>
               ) : (

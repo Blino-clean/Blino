@@ -127,7 +127,7 @@ export default function PayBookingPage() {
         // Zamówienie na dziś: sprzątanie zeszło z pakietu, zostaje dopłata do zapłaty osobno
         setPackageUsed(true);
         setBooking((b: any) => ({ ...b, total_price: Number(result.surcharge) }));
-        setSurchargeMsg(`Sprzątanie pobrano z pakietu. Pozostaje dopłata za zamówienie na dziś: ${Number(result.surcharge).toFixed(2)} zł.`);
+        setSurchargeMsg(`Sprzątanie pobrano z pakietu. Pozostaje dopłata (zamówienie na dziś / środki czystości): ${Number(result.surcharge).toFixed(2)} zł.`);
         generateToken(booking.id);
         return;
       }

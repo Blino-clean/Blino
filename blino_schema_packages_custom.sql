@@ -61,6 +61,8 @@ begin
     select value into v_fee from app_settings where key = 'same_day_fee';
     v_fee := coalesce(v_fee, 30);
   end if;
+  -- Środki czystości od sprzątaczki (20 zł) nie wchodzą w cenę pakietu
+  if v_b.supplies_by_cleaner then v_fee := v_fee + 20; end if;
 
   select * into v_pkg from client_packages
   where client_id = p_client_id and status = 'active'
