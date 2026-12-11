@@ -329,7 +329,7 @@ export function SettingsTab({ supabase, isOwner }: { supabase: any; isOwner: boo
 const ACTION_LABEL: Record<string, string> = {
   user_deleted: 'Usunięto konto', role_changed: 'Zmieniono rolę', setting_changed: 'Zmieniono ustawienie',
   refund_done: 'Wykonano zwrot', cleaner_approved: 'Zatwierdzono sprzątaczkę', cleaner_rejected: 'Odrzucono sprzątaczkę',
-  complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
+  package_deleted: 'Usunięto pakiet', complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
 };
 
 const ROLE_PL: Record<string, string> = { owner: 'właściciel', manager: 'administrator', cleaner: 'sprzątaczka', client: 'klient' };
@@ -345,6 +345,7 @@ function auditLines(l: any): string[] {
   if (d.email && !d.target_email) out.push(`Konto: ${d.email}${d.role ? ` (${ROLE_PL[d.role] || d.role})` : ''}`);
   if (d.from && d.to) out.push(`Rola: ${ROLE_PL[d.from] || d.from} → ${ROLE_PL[d.to] || d.to}`);
   if (d.booking_date) out.push(`Zlecenie: ${d.booking_date} ${String(d.booking_time || '').slice(0, 5)} · ${SERVICE[d.booking_service] || d.booking_service || ''} · klient: ${d.booking_client || '—'}`);
+  if (d.package) out.push(`Pakiet: ${d.package} · wykorzystano ${d.used}/${d.total}`);
   if (d.amount != null) out.push(`Kwota zwrotu: ${d.amount} zł`);
   if (d.complaint_author || d.complaint_category) out.push(`Reklamacja od: ${d.complaint_author || '—'}${d.complaint_author_email ? ` · ${d.complaint_author_email}` : ''} · kategoria: ${CAT_PL[d.complaint_category] || d.complaint_category || '—'}`);
   if (d.setting_label || (d.old != null && d.new != null)) out.push(`${d.setting_label || l.target}: ${d.old} → ${d.new}`);

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import { AlertsBar, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
@@ -79,6 +79,24 @@ export default function AdminClient({
   const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'complaints' | 'settings' | 'audit'>('bookings');
   const [grantSearch, setGrantSearch] = useState('');
   const [pkgList, setPkgList] = useState<any[]>([]);
+  const [openPkg, setOpenPkg] = useState<string | null>(null);
+  const [pkgUses, setPkgUses] = useState<Record<string, any[]>>({});
+  async function togglePkg(id: string) {
+    if (openPkg === id) { setOpenPkg(null); return; }
+    setOpenPkg(id);
+    const { data } = await supabase.from('bookings')
+      .select('id, scheduled_date, scheduled_time, duration_hours, status, cleaner:profiles!bookings_cleaner_id_fkey(full_name)')
+      .ilike('notes', `%[pakiet:${id}]%`)
+      .order('scheduled_date', { ascending: true });
+    setPkgUses(m => ({ ...m, [id]: data ?? [] }));
+  }
+  async function deletePkg(p: any, who: string) {
+    if (!window.confirm(`Usunąć pakiet ${p.total_cleanings} × ${p.hours_per_cleaning ?? 3} h klienta ${who}? Tego nie da się cofnąć.`)) return;
+    const { data, error } = await supabase.rpc('admin_delete_package', { p_id: p.id });
+    if (error || !data?.ok) { setGrantPkgMsg(`❌ ${error?.message || data?.reason || 'Nie udało się usunąć'}`); return; }
+    setGrantPkgMsg('✅ Pakiet usunięty.');
+    loadPkgList();
+  }
   async function loadPkgList() {
     const { data } = await supabase
       .from('client_packages')
@@ -493,7 +511,8 @@ export default function AdminClient({
                         <th className="py-2 pr-3">Pakiet</th>
                         <th className="py-2 pr-3">Zużycie</th>
                         <th className="py-2 pr-3">Status</th>
-                        <th className="py-2">Data</th>
+                        <th className="py-2 pr-3">Data</th>
+                        <th className="py-2"></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -501,7 +520,8 @@ export default function AdminClient({
                         const u = users.find(x => x.id === p.client_id);
                         const pct = p.total_cleanings ? Math.round((p.used_cleanings / p.total_cleanings) * 100) : 0;
                         return (
-                          <tr key={p.id} className="border-b border-slate-50 align-top">
+                          <Fragment key={p.id}>
+                          <tr className="border-b border-slate-50 align-top">
                             <td className="py-2 pr-3">
                               <div className="font-semibold text-slate-800">{u?.full_name || 'Bez nazwy'}</div>
                               <div className="text-xs text-slate-400">{u?.email ?? p.client_id.substring(0, 8)}</div>
@@ -525,10 +545,37 @@ export default function AdminClient({
                                 {p.status === 'active' ? 'aktywny' : p.status === 'exhausted' ? 'wykorzystany' : 'anulowany'}
                               </span>
                             </td>
-                            <td className="py-2 text-xs text-slate-400 whitespace-nowrap">
+                            <td className="py-2 pr-3 text-xs text-slate-400 whitespace-nowrap">
                               {p.purchased_at ? new Date(p.purchased_at).toLocaleDateString('pl-PL') : ''}
                             </td>
+                            <td className="py-2 whitespace-nowrap text-right">
+                              <button onClick={() => togglePkg(p.id)} className="text-xs text-[#0E9E7A] font-semibold mr-3">
+                                {openPkg === p.id ? 'Ukryj' : 'Szczegóły'}
+                              </button>
+                              <button onClick={() => deletePkg(p, u?.full_name || u?.email || '')} className="text-xs text-red-600 font-semibold">Usuń</button>
+                            </td>
                           </tr>
+                          {openPkg === p.id && (
+                            <tr className="bg-slate-50">
+                              <td colSpan={6} className="px-3 py-3">
+                                {(pkgUses[p.id] ?? []).length === 0 ? (
+                                  <p className="text-xs text-slate-400">Pakiet nie był jeszcze użyty do żadnego zamówienia.</p>
+                                ) : (
+                                  <ul className="space-y-1">
+                                    {(pkgUses[p.id] ?? []).map((b: any) => (
+                                      <li key={b.id} className="text-xs text-slate-700 flex flex-wrap gap-x-3">
+                                        <span className="font-semibold">{b.scheduled_date} {String(b.scheduled_time ?? '').slice(0, 5)}</span>
+                                        <span>{b.duration_hours} h</span>
+                                        <span>{b.status === 'completed' ? '✅ wykonane' : b.status === 'cancelled' ? '❌ anulowane' : b.status === 'in_progress' ? '🧹 w trakcie' : '📅 zaplanowane'}</span>
+                                        <span className="text-slate-400">{(Array.isArray(b.cleaner) ? b.cleaner[0] : b.cleaner)?.full_name ?? 'bez sprzątaczki'}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                          </Fragment>
                         );
                       })}
                     </tbody>
