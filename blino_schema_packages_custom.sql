@@ -62,7 +62,9 @@ begin
     v_fee := coalesce(v_fee, 30);
   end if;
   -- Środki czystości od sprzątaczki (20 zł) nie wchodzą w cenę pakietu
-  if v_b.supplies_by_cleaner then v_fee := v_fee + 20; end if;
+  if v_b.supplies_by_cleaner then
+    v_fee := v_fee + coalesce((select value from app_settings where key = 'supplies_fee'), 20);
+  end if;
 
   select * into v_pkg from client_packages
   where client_id = p_client_id and status = 'active'
@@ -99,3 +101,5 @@ begin
   return query select true, v_pkg.id, v_pkg.total_cleanings - v_pkg.used_cleanings - 1, v_pkg.price_each, v_fee;
 end $$;
 grant execute on function public.use_package_cleaning(uuid, uuid) to authenticated;
+
+insert into public.app_settings(key, value, label) values ('supplies_fee', 20, 'Środki czystości od sprzątaczki (zł)') on conflict (key) do nothing;

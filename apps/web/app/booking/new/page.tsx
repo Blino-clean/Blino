@@ -9,7 +9,6 @@ import { CITIES, getDistrictsByCity } from '../../../lib/cities';
 import { useSettings } from '../../../lib/useSettings';
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
-const SUPPLIES_FEE = 20;
 // Stawka, dopłata za dziś i udział sprzątaczki pochodzą z ustawień (panel admina -> Ustawienia)
 
 // Data lokalna jako YYYY-MM-DD (toISOString cofał dzień w strefach na wschód od UTC)
@@ -55,7 +54,7 @@ export default function NewBookingPageWrapper() {
 type Step = 'service' | 'address' | 'datetime' | 'cleaner' | 'summary';
 
 function NewBookingPage() {
-  const { rate: RATE, sameDayFee: SAME_DAY_FEE, sameDayLeadMin: SAME_DAY_LEAD_MIN, cleanerShare } = useSettings();
+  const { rate: RATE, sameDayFee: SAME_DAY_FEE, sameDayLeadMin: SAME_DAY_LEAD_MIN, cleanerShare, suppliesFee: SUPPLIES_FEE } = useSettings();
   const router = useRouter();
   const params = useSearchParams();
   const supabase = getSupabaseClient();
