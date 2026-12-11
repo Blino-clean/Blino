@@ -624,6 +624,24 @@ function NewBookingPage() {
               <Row label={t('supplies_row')} value={suppliesOption === 'cleaner' ? (t('cleaner_brings') + ' (+' + SUPPLIES_FEE + ' zł)') : t('own_supplies')} />
               {sameDayFee > 0 && <Row label={t('same_day_row')} value={`+${sameDayFee} zł`} />}
               <Row label={t('book_summary_cleaner')} value={selectedCleaner ? selectedCleaner.full_name : t('book_any_cleaner')} />
+              {fromPackage ? (
+                <div className="border-t border-slate-100 pt-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-500">Sprzątanie z pakietu ({hours} h)</span>
+                    <span className="font-medium text-slate-800">1 sprzątanie · 0 zł</span>
+                  </div>
+                  {sameDayFee > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-slate-500">{t('same_day_row')}</span>
+                      <span className="font-medium text-slate-800">+{sameDayFee} zł</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center pt-2 border-t border-slate-100">
+                    <span className="font-bold text-slate-800">Do zapłaty</span>
+                    <span className="text-xl font-bold text-[#0E9E7A]">{sameDayFee.toFixed(2)} zł</span>
+                  </div>
+                </div>
+              ) : (
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-slate-800">{t('book_summary_price')}</span>
@@ -633,6 +651,7 @@ function NewBookingPage() {
                   ({RATE} zł/h × {hours}{t('book_summary_hours')}{suppliesOption === 'cleaner' ? ` + ${SUPPLIES_FEE} zł` : ''}{sameDayFee > 0 ? ` + ${sameDayFee} zł` : ''})
                 </p>
               </div>
+              )}
             </div>
 
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-800">
