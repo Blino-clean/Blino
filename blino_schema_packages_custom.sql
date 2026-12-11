@@ -6,8 +6,12 @@ values ('pkg_custom', 'Pakiet na miarę', 0, 0, 0, 0, false, 99)
 on conflict (id) do nothing;
 
 create or replace function public.package_discount(p_cleanings int)
-returns numeric language sql immutable as $$
-  select case when p_cleanings >= 20 then 0.11 when p_cleanings >= 10 then 0.08 when p_cleanings >= 5 then 0.05 else 0 end
+returns numeric language sql stable as $$
+  select case
+    when p_cleanings >= 20 then coalesce((select value from app_settings where key = 'pkg_disc_20'), 0.11)
+    when p_cleanings >= 10 then coalesce((select value from app_settings where key = 'pkg_disc_10'), 0.08)
+    when p_cleanings >= 5  then coalesce((select value from app_settings where key = 'pkg_disc_5'),  0.05)
+    else 0 end
 $$;
 
 -- Zakup (tryb testowy: bez płatności). Cena liczona po stronie bazy.
@@ -103,3 +107,9 @@ end $$;
 grant execute on function public.use_package_cleaning(uuid, uuid) to authenticated;
 
 insert into public.app_settings(key, value, label) values ('supplies_fee', 20, 'Środki czystości od sprzątaczki (zł)') on conflict (key) do nothing;
+
+insert into public.app_settings(key, value, label) values
+  ('pkg_disc_5',  0.05, 'Rabat pakietu 5–9 sprzątań (0.05 = 5%)'),
+  ('pkg_disc_10', 0.08, 'Rabat pakietu 10–19 sprzątań (0.08 = 8%)'),
+  ('pkg_disc_20', 0.11, 'Rabat pakietu od 20 sprzątań (0.11 = 11%)')
+on conflict (key) do nothing;

@@ -58,7 +58,7 @@ begin
   end if;
   select value into old_v from app_settings where key = p_key;
   if not found then return jsonb_build_object('ok', false, 'reason', 'Nieznane ustawienie.'); end if;
-  if p_key in ('cleaner_share','cancel_half_pct') and (p_value < 0 or p_value > 1) then
+  if (p_key in ('cleaner_share','cancel_half_pct') or p_key like 'pkg_disc_%') and (p_value < 0 or p_value > 1) then
     return jsonb_build_object('ok', false, 'reason', 'Wartość musi być między 0 a 1.');
   end if;
   if p_key = 'hourly_rate' and (p_value < 20 or p_value > 500) then

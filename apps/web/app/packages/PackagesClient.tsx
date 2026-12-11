@@ -54,10 +54,10 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
 
-  const { rate } = useSettings();
+  const { rate, disc5, disc10, disc20 } = useSettings();
   const [count, setCount] = useState(10);
   const [hours, setHours] = useState(2);
-  const discount = count >= 20 ? 0.11 : count >= 10 ? 0.08 : count >= 5 ? 0.05 : 0;
+  const discount = count >= 20 ? disc20 : count >= 10 ? disc10 : count >= 5 ? disc5 : 0;
   const base = hours * rate;
   const each = Math.round(base * (1 - discount) * 100) / 100;
   const total = Math.round(each * count * 100) / 100;
