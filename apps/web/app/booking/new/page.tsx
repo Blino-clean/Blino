@@ -272,6 +272,11 @@ function NewBookingPage() {
         body: JSON.stringify({ street: addrForm.street, city: addrForm.city, district: addrForm.district }),
       });
       const v = await vr.json();
+      if (v.status === 'nonumber') {
+        setAddrError('Podaj ulicę razem z numerem domu, np. Puławska 12.');
+        setAddrSaving(false);
+        return;
+      }
       if (v.status === 'mismatch') {
         setAddrError(`Ta ulica leży w dzielnicy: ${v.actual}, a wybrano: ${addrForm.district}. Popraw dzielnicę lub ulicę.`);
         setAddrSaving(false);

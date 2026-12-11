@@ -69,6 +69,11 @@ export default function AddressesPage() {
         body: JSON.stringify({ street: form.street, city: form.city, district: form.district }),
       });
       const v = await vr.json();
+      if (v.status === 'nonumber') {
+        setError('Podaj ulicę razem z numerem domu, np. Puławska 12.');
+        setSaving(false);
+        return;
+      }
       if (v.status === 'mismatch') {
         setError(`Ta ulica leży w dzielnicy: ${v.actual}, a wybrano: ${form.district}. Popraw dzielnicę lub ulicę.`);
         setSaving(false);

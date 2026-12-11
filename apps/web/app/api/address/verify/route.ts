@@ -35,6 +35,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
   if (!street || !city || !district) return NextResponse.json({ status: 'unknown' });
+  if (!/\d/.test(street)) return NextResponse.json({ status: 'nonumber' });
 
   try {
     const url =
