@@ -45,6 +45,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
   const pkgName = (cleanings: number) =>
     t('pkg_name').replace('{n}', String(cleanings));
   const [buying, setBuying] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [localPackages, setLocalPackages] = useState<MyPackage[]>(myPackages);
@@ -64,6 +65,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
   const saving = Math.round((base * count - total) * 100) / 100;
 
   const handleBuyCustom = async () => {
+    setConfirming(false);
     setBuying('custom');
     setError(null);
     setSuccess(null);
@@ -78,6 +80,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
         remaining_value: count * data.price_each, hours_per_cleaning: hours,
       }, ...prev]);
       setSuccess(`✅ Pakiet ${count} × ${hours} h — ${count} ${t('cleanings_available')}`);
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -178,12 +181,24 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
               <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full">🎁 {t('free_replace')}</span>
             </div>
             <p className="text-xs text-gray-400">Pakiet możesz wykorzystać na zamówienie trwające dokładnie {hours} {hours === 1 ? 'godzinę' : 'godz.'}</p>
-            <button onClick={handleBuyCustom} disabled={buying === 'custom'}
-              className="w-full py-3 rounded-xl font-semibold text-sm bg-[#0E9E7A] text-white hover:bg-[#0c8a6a] active:scale-95 disabled:opacity-50">
-              {buying === 'custom'
-                ? <span className="flex items-center justify-center gap-2"><span className="animate-spin">⏳</span> {t('activating')}</span>
-                : TEST_MODE ? `${t('activate_test')} — ${total.toFixed(2)} zł` : `${t('buy_package')} — ${total.toFixed(2)} zł`}
-            </button>
+            {confirming ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                <p className="text-sm text-amber-900 font-medium">Czy na pewno kupić pakiet {count} × {hours} h za {total.toFixed(2)} zł?</p>
+                <div className="flex gap-2">
+                  <button onClick={() => setConfirming(false)}
+                    className="flex-1 py-2.5 rounded-xl text-sm font-semibold border border-gray-300 text-gray-700 bg-white">Anuluj</button>
+                  <button onClick={handleBuyCustom} disabled={buying === 'custom'}
+                    className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-[#0E9E7A] text-white disabled:opacity-50">
+                    {buying === 'custom' ? '⏳' : 'Tak, kupuję'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => setConfirming(true)} disabled={buying === 'custom'}
+                className="w-full py-3 rounded-xl font-semibold text-sm bg-[#0E9E7A] text-white hover:bg-[#0c8a6a] active:scale-95 disabled:opacity-50">
+                {TEST_MODE ? `${t('activate_test')} — ${total.toFixed(2)} zł` : `${t('buy_package')} — ${total.toFixed(2)} zł`}
+              </button>
+            )}
           </div>
         </div>
 
