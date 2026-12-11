@@ -26,8 +26,17 @@ export default async function AdminPage() {
   } catch { redirect('/login'); }
 
   try {
-    const { data } = await supabase.from('bookings').select('*, client:profiles!bookings_client_id_fkey(id,full_name,phone), cleaner:profiles!bookings_cleaner_id_fkey(id,full_name)').order('created_at', { ascending: false }).limit(50);
-    bookings = data || [];
+    // Bez osadzania relacji (nazwy kluczy obcych bywają różne) — imiona dociągamy osobno
+    const { data: rows, error: bErr } = await supabase.from('bookings').select('*').order('created_at', { ascending: false }).limit(100);
+    if (bErr) console.error('[admin] bookings error:', bErr.message);
+    const list = rows || [];
+    const ids = Array.from(new Set(list.flatMap((b: any) => [b.client_id, b.cleaner_id]).filter(Boolean)));
+    let people: Record<string, any> = {};
+    if (ids.length) {
+      const { data: ppl } = await supabase.from('profiles').select('id, full_name, phone').in('id', ids);
+      (ppl || []).forEach((p: any) => { people[p.id] = p; });
+    }
+    bookings = list.map((b: any) => ({ ...b, client: people[b.client_id] ?? null, cleaner: b.cleaner_id ? (people[b.cleaner_id] ?? null) : null }));
   } catch {}
 
   try {
