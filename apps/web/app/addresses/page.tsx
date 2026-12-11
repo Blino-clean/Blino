@@ -62,6 +62,19 @@ export default function AddressesPage() {
       return;
     }
     setSaving(true);
+    try {
+      const vr = await fetch('/api/address/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ street: form.street, city: form.city, district: form.district }),
+      });
+      const v = await vr.json();
+      if (v.status === 'mismatch') {
+        setError(`Ta ulica leży w dzielnicy: ${v.actual}, a wybrano: ${form.district}. Popraw dzielnicę lub ulicę.`);
+        setSaving(false);
+        return;
+      }
+    } catch {}
     const { error: err } = await supabase.from('client_addresses').insert({
       client_id: userId,
       ...form,
