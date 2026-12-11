@@ -60,6 +60,8 @@ function NewBookingPage() {
   const params = useSearchParams();
   const supabase = getSupabaseClient();
   const preferredCleanerIdFromUrl = params.get('cleaner') ?? '';
+  const pkgHours = Number(params.get('pkg_hours') ?? 0);
+  const fromPackage = pkgHours > 0;
 
   const { lang, t } = useLang();
 
@@ -106,6 +108,11 @@ function NewBookingPage() {
   }
 
   useEffect(() => {
+    if (pkgHours > 0) setHours(pkgHours);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pkgHours]);
+
+  useEffect(() => {
     // Wczytaj dane z landing page
     let fromLanding = false;
     try {
@@ -114,7 +121,7 @@ function NewBookingPage() {
         const p = JSON.parse(pending);
         if (p.date) setDate(p.date);
         if (p.time) setTime(p.time);
-        if (p.hours) setHours(Number(p.hours));
+        if (p.hours && !(pkgHours > 0)) setHours(Number(p.hours));
         if (p.service) setService(p.service);
         if (p.city) setDistrict(p.city);
         sessionStorage.removeItem('pending_booking');
@@ -226,7 +233,7 @@ function NewBookingPage() {
       const left = (pk ?? []).reduce((sum: number, x: any) => sum + (x.remaining ?? 0), 0);
       if (left > 0) {
         setLoading(false);
-        router.push(`/booking/pay/${newBooking.id}`);
+        router.push(`/booking/pay/${newBooking.id}${fromPackage ? '?auto=1' : ''}`);
         return;
       }
     }
@@ -512,14 +519,14 @@ function NewBookingPage() {
 
             <p className="text-sm font-semibold text-slate-700 mb-3">{t('hours_label')}</p>
             <div className="card p-4 flex items-center justify-between mb-6">
-              <button onClick={() => setHours(h => Math.max(1, h - 0.5))}
-                className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">−</button>
+              <button disabled={fromPackage} onClick={() => setHours(h => Math.max(1, h - 0.5))}
+                className="disabled:opacity-30 w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">−</button>
               <div className="text-center">
                 <span className="text-2xl font-bold text-slate-800">{hours}{t('book_summary_hours')}</span>
-                <p className="text-sm text-[#0E9E7A] font-semibold mt-0.5">{price} zł</p>
+                <p className="text-sm text-[#0E9E7A] font-semibold mt-0.5">{fromPackage ? 'z pakietu (długość ustalona w pakiecie)' : `${price} zł`}</p>
               </div>
-              <button onClick={() => setHours(h => Math.min(12, h + 0.5))}
-                className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">+</button>
+              <button disabled={fromPackage} onClick={() => setHours(h => Math.min(12, h + 0.5))}
+                className="disabled:opacity-30 w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">+</button>
             </div>
 
             <button onClick={() => { if (date && time && slotAvailable(time)) goToStep('cleaner'); }}

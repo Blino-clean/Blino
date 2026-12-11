@@ -33,6 +33,7 @@ export default function PayBookingPage() {
   const [sameDay,          setSameDay]          = useState(false);
   const [packageUsed,      setPackageUsed]      = useState(false);
   const [surchargeMsg,     setSurchargeMsg]     = useState('');
+  const [autoDone,         setAutoDone]         = useState(false);
 
   function getServiceLabel(type: string) {
     const map: Record<string, string> = {
@@ -77,6 +78,14 @@ export default function PayBookingPage() {
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookingId]);
+
+  useEffect(() => {
+    if (autoDone || !booking || packageBalance <= 0 || packageUsed) return;
+    if (new URLSearchParams(window.location.search).get('auto') !== '1') return;
+    setAutoDone(true);
+    handleUsePackage();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking, packageBalance, packageUsed, autoDone]);
 
   async function generateToken(id: string) {
     setGenerating(true);

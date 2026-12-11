@@ -169,7 +169,7 @@ export default function DashboardClient({
 }) {
   const router = useRouter();
   const supabase = getSupabaseClient();
-  const [tab, setTab] = useState<'upcoming' | 'history'>('upcoming');
+  const [tab, setTab] = useState<'upcoming' | 'packages' | 'history'>('upcoming');
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewBooking, setReviewBooking] = useState<Booking | null>(null);
   const [reviewed, setReviewed] = useState<Set<string>>(new Set());
@@ -306,6 +306,16 @@ export default function DashboardClient({
               {t('upcoming')} {upcoming.length > 0 && `(${upcoming.length})`}
             </button>
             <button
+              onClick={() => setTab('packages')}
+              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
+                tab === 'packages'
+                  ? 'bg-white text-slate-800 shadow-sm'
+                  : 'text-slate-500'
+              }`}
+            >
+              Pakiety
+            </button>
+            <button
               onClick={() => setTab('history')}
               className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                 tab === 'history'
@@ -333,6 +343,8 @@ export default function DashboardClient({
               </div>
             )
           )}
+
+          {tab === 'packages' && <MyPackagesTab />}
 
           {tab === 'history' && (
             history.length === 0 ? (
@@ -715,6 +727,82 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+
+/* ---------- Karta: aktywne pakiety klienta ---------- */
+function MyPackagesTab() {
+  const supabase = getSupabaseClient();
+  const [pkgs, setPkgs] = useState<any[] | null>(null);
+  const [uses, setUses] = useState<Record<string, any[]>>({});
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from('client_packages')
+        .select('id, total_cleanings, used_cleanings, hours_per_cleaning, status, purchased_at')
+        .eq('status', 'active')
+        .order('purchased_at', { ascending: true });
+      const list = data ?? [];
+      setPkgs(list);
+      const m: Record<string, any[]> = {};
+      for (const p of list) {
+        const { data: b } = await supabase.from('bookings')
+          .select('id, scheduled_date, scheduled_time, status')
+          .ilike('notes', `%[pakiet:${p.id}]%`)
+          .order('scheduled_date', { ascending: true });
+        m[p.id] = b ?? [];
+      }
+      setUses(m);
+    })();
+  }, []);
+
+  if (pkgs === null) return <div className="card p-8 text-center text-sm text-slate-400">Ładowanie…</div>;
+  if (pkgs.length === 0) return (
+    <div className="card p-8 text-center">
+      <p className="text-slate-500 text-sm mb-4">Nie masz aktywnych pakietów.</p>
+      <Link href="/packages" className="btn-primary inline-block w-auto px-6 text-sm">Kup pakiet</Link>
+    </div>
+  );
+
+  const label = (st: string) =>
+    st === 'completed' ? '✅ wykonane' : st === 'cancelled' ? '❌ anulowane' : st === 'in_progress' ? '🧹 w trakcie' : '📅 zaplanowane';
+
+  return (
+    <div className="space-y-3">
+      {pkgs.map(p => {
+        const left = p.total_cleanings - p.used_cleanings;
+        const hrs = p.hours_per_cleaning ?? 3;
+        return (
+          <div key={p.id} className="card p-4">
+            <div className="flex items-center justify-between">
+              <p className="font-bold text-slate-800">{p.total_cleanings} × {hrs} h</p>
+              <p className="text-sm text-green-700 font-semibold">zostało {left}</p>
+            </div>
+            <div className="h-2 bg-green-100 rounded-full overflow-hidden mt-2">
+              <div className="h-full bg-green-500" style={{ width: `${(left / p.total_cleanings) * 100}%` }} />
+            </div>
+            {(uses[p.id] ?? []).length > 0 && (
+              <ul className="mt-3 space-y-1">
+                {(uses[p.id] ?? []).map((b: any) => (
+                  <li key={b.id} className="text-xs text-slate-600 flex gap-3">
+                    <span className="font-semibold">{b.scheduled_date} {String(b.scheduled_time ?? '').slice(0, 5)}</span>
+                    <span>{label(b.status)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link
+              href={`/booking/new?pkg_hours=${hrs}`}
+              className="mt-4 block text-center bg-[#0E9E7A] text-white font-semibold py-2.5 rounded-xl text-sm hover:bg-[#0c8a6a]"
+            >
+              Zamów z tego pakietu
+            </Link>
+          </div>
+        );
+      })}
     </div>
   );
 }
