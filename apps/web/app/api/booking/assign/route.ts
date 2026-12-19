@@ -9,7 +9,9 @@ import { createClient } from '@supabase/supabase-js';
 import { createSupabaseServer } from '../../../../lib/supabase-server';
 
 export async function POST(req: NextRequest) {
-  const { data: { user } } = await createSupabaseServer().auth.getUser();
+  const sb = createSupabaseServer();
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: { session } } = await sb.auth.getSession();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   let bookingId: string | undefined;
@@ -40,7 +42,7 @@ export async function POST(req: NextRequest) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+        Authorization: `Bearer ${session?.access_token ?? process.env.SUPABASE_SERVICE_ROLE_KEY}`,
       },
       body: JSON.stringify({ bookingId }),
     });
