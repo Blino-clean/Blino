@@ -45,6 +45,9 @@ export default function AvailabilityPanel({ cleanerId }: { cleanerId: string }) 
   );
   const [blocked, setBlocked] = useState<BlockedDate[]>([]);
   const [newBlock, setNewBlock] = useState('');
+  const [newBlockTo, setNewBlockTo] = useState('');
+  const [requests, setRequests] = useState<{ id: string; date_from: string; date_to: string; reason: string | null; status: string }[]>([]);
+  const [reqMsg, setReqMsg] = useState('');
   const [newReason, setNewReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -53,6 +56,10 @@ export default function AvailabilityPanel({ cleanerId }: { cleanerId: string }) 
   useEffect(() => {
     async function load() {
       setLoading(true);
+      const { data: reqRows } = await supabase.from('cleaner_leave_requests')
+        .select('id, date_from, date_to, reason, status').eq('cleaner_id', cleanerId)
+        .order('created_at', { ascending: false }).limit(20);
+      setRequests(reqRows ?? []);
       const [{ data: availRows }, { data: blockedRows }] = await Promise.all([
         supabase.from('cleaner_availability').select('*').eq('cleaner_id', cleanerId),
         supabase.from('cleaner_unavailability').select('*').eq('cleaner_id', cleanerId).gte('blocked_date', new Date().toISOString().split('T')[0]),
@@ -110,21 +117,22 @@ export default function AvailabilityPanel({ cleanerId }: { cleanerId: string }) 
 
   async function addBlock() {
     if (!newBlock) return;
-    const { data } = await supabase
-      .from('cleaner_unavailability')
-      .insert({ cleaner_id: cleanerId, blocked_date: newBlock, reason: newReason || null })
-      .select('id, blocked_date, reason')
+    const end = newBlockTo && newBlockTo >= newBlock ? newBlockTo : newBlock;
+    setReqMsg('');
+    const { data, error } = await supabase
+      .from('cleaner_leave_requests')
+      .insert({ cleaner_id: cleanerId, date_from: newBlock, date_to: end, reason: newReason || null })
+      .select('id, date_from, date_to, reason, status')
       .single();
-    if (data) {
-      setBlocked(prev => [...prev, data].sort((a, b) => a.blocked_date.localeCompare(b.blocked_date)));
-    }
-    setNewBlock('');
-    setNewReason('');
+    if (error) { setReqMsg('Nie udało się wysłać wniosku. Sprawdź daty (max 60 dni).'); return; }
+    if (data) setRequests(prev => [data, ...prev]);
+    setReqMsg('Wniosek wysłany. Urlop zacznie obowiązywać po zatwierdzeniu przez administratora.');
+    setNewBlock(''); setNewBlockTo(''); setNewReason('');
   }
 
-  async function removeBlock(id: string) {
-    await supabase.from('cleaner_unavailability').delete().eq('id', id);
-    setBlocked(prev => prev.filter(b => b.id !== id));
+  async function cancelRequest(id: string) {
+    await supabase.from('cleaner_leave_requests').delete().eq('id', id);
+    setRequests(prev => prev.filter(r => r.id !== id));
   }
 
   if (loading) {
@@ -210,17 +218,25 @@ export default function AvailabilityPanel({ cleanerId }: { cleanerId: string }) 
 
       {/* Blokady jednorazowe */}
       <div className="card p-5">
-        <h3 className="font-bold text-slate-800 mb-1">Dni wolne / blokady</h3>
-        <p className="text-xs text-slate-500 mb-4">Urlop, choroba lub inna nieobecność — algorytm nie przypisze Ci wtedy zlecenia</p>
+        <h3 className="font-bold text-slate-800 mb-1">Urlop / dni wolne</h3>
+        <p className="text-xs text-slate-500 mb-4">Złóż wniosek o urlop. Po zatwierdzeniu przez administratora algorytm nie przypisze Ci wtedy zleceń.</p>
 
         {/* Dodaj blokadę */}
-        <div className="flex gap-2 mb-4">
+        <div className="flex flex-wrap gap-2 mb-1">
           <input
             type="date"
             value={newBlock}
             min={new Date().toISOString().split('T')[0]}
-            onChange={e => setNewBlock(e.target.value)}
-            className="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-green-400"
+            onChange={e => { setNewBlock(e.target.value); if (newBlockTo && newBlockTo < e.target.value) setNewBlockTo(''); }}
+            className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-green-400"
+          />
+          <input
+            type="date"
+            value={newBlockTo}
+            min={newBlock || new Date().toISOString().split('T')[0]}
+            onChange={e => setNewBlockTo(e.target.value)}
+            title="Do (opcjonalnie)"
+            className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-green-400"
           />
           <input
             type="text"
@@ -234,13 +250,35 @@ export default function AvailabilityPanel({ cleanerId }: { cleanerId: string }) 
             disabled={!newBlock}
             className="px-4 py-2 bg-slate-800 text-white text-sm font-bold rounded-xl disabled:opacity-40"
           >
-            + Dodaj
+            Wyślij wniosek
           </button>
         </div>
 
-        {/* Lista blokad */}
+        <p className="text-xs text-slate-400 mb-4">Pole „do” jest opcjonalne — wypełnij je, jeśli to urlop na kilka dni.</p>
+
+        {reqMsg && <p className="text-xs text-green-700 bg-green-50 border border-green-100 rounded-lg px-3 py-2 mb-3">{reqMsg}</p>}
+        {requests.length > 0 && (
+          <div className="space-y-2 mb-4">
+            <p className="text-xs font-semibold text-slate-600">Twoje wnioski</p>
+            {requests.map(r => (
+              <div key={r.id} className="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-xl px-4 py-2.5 gap-2">
+                <span className="text-sm text-slate-800">
+                  {r.date_from === r.date_to ? r.date_from : `${r.date_from} – ${r.date_to}`}{r.reason ? ` · ${r.reason}` : ''}
+                </span>
+                <span className="flex items-center gap-2 flex-shrink-0">
+                  <span className={`text-xs font-semibold ${r.status === 'approved' ? 'text-green-700' : r.status === 'rejected' ? 'text-red-600' : 'text-amber-600'}`}>
+                    {r.status === 'approved' ? 'Zatwierdzony' : r.status === 'rejected' ? 'Odrzucony' : 'Oczekuje'}
+                  </span>
+                  {r.status === 'pending' && <button onClick={() => cancelRequest(r.id)} className="text-red-400 hover:text-red-600 text-sm font-bold">✕</button>}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Lista zatwierdzonych blokad */}
         {blocked.length === 0 ? (
-          <p className="text-sm text-slate-400 text-center py-4">Brak zaplanowanych nieobecności</p>
+          <p className="text-sm text-slate-400 text-center py-4">Brak zatwierdzonych nieobecności</p>
         ) : (
           <div className="space-y-2">
             {blocked.map(b => (
@@ -255,12 +293,6 @@ export default function AvailabilityPanel({ cleanerId }: { cleanerId: string }) 
                     <span className="text-xs text-slate-500 ml-2">· {b.reason}</span>
                   )}
                 </div>
-                <button
-                  onClick={() => b.id && removeBlock(b.id)}
-                  className="text-red-400 hover:text-red-600 text-sm font-bold"
-                >
-                  ✕
-                </button>
               </div>
             ))}
           </div>

@@ -36,7 +36,7 @@ function warsawNowMs() {
 export function AlertsBar({ bookings, supabase, onSelectBooking, onOpenTab }: {
   bookings: any[]; supabase: any; onSelectBooking: (b: any) => void; onOpenTab: (t: string) => void;
 }) {
-  const [counts, setCounts] = useState({ refunds: 0, verify: 0, complaints: 0 });
+  const [counts, setCounts] = useState({ refunds: 0, verify: 0, complaints: 0, leave: 0 });
   useEffect(() => {
     (async () => {
       try {
@@ -47,7 +47,8 @@ export function AlertsBar({ bookings, supabase, onSelectBooking, onOpenTab }: {
         const { data: cl } = await supabase.from('profiles')
           .select('id, cleaner_profiles(is_verified)').eq('role', 'cleaner');
         const verify = (cl || []).filter((p: any) => !one<any>(p.cleaner_profiles)?.is_verified).length;
-        setCounts({ refunds: r.count || 0, complaints: c.count || 0, verify });
+        const lv = await supabase.from('cleaner_leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+        setCounts({ refunds: r.count || 0, complaints: c.count || 0, verify, leave: lv.count || 0 });
       } catch {}
     })();
   }, [supabase]);
@@ -59,7 +60,7 @@ export function AlertsBar({ bookings, supabase, onSelectBooking, onOpenTab }: {
     .filter(x => x.h > -1 && x.h < 24)
     .sort((a, z) => a.h - z.h);
 
-  if (!unassigned.length && !counts.refunds && !counts.verify && !counts.complaints) return null;
+  if (!unassigned.length && !counts.refunds && !counts.verify && !counts.complaints && !counts.leave) return null;
 
   return (
     <div className="space-y-2">
@@ -80,8 +81,78 @@ export function AlertsBar({ bookings, supabase, onSelectBooking, onOpenTab }: {
       <div className="flex gap-2 flex-wrap">
         {counts.refunds > 0 && <button onClick={() => onOpenTab('refunds')} className="text-xs font-semibold px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">💸 Zwroty do wykonania: {counts.refunds}</button>}
         {counts.verify > 0 && <button onClick={() => onOpenTab('verify')} className="text-xs font-semibold px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">✅ Sprzątaczki do weryfikacji: {counts.verify}</button>}
+        {counts.leave > 0 && <button onClick={() => onOpenTab('leave')} className="text-xs font-semibold px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">🏖️ Wnioski urlopowe: {counts.leave}</button>}
         {counts.complaints > 0 && <button onClick={() => onOpenTab('complaints')} className="text-xs font-semibold px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">⚠️ Nowe reklamacje: {counts.complaints}</button>}
       </div>
+    </div>
+  );
+}
+
+/* ---------- Urlopy ---------- */
+export function LeaveTab({ supabase }: { supabase: any }) {
+  const { data, loading, error, reload } = useLoad<any[]>(async () => {
+    const { data: rows, error } = await supabase.from('cleaner_leave_requests')
+      .select('*').order('created_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    const ids = Array.from(new Set((rows || []).map((r: any) => r.cleaner_id)));
+    let names: Record<string, any> = {};
+    if (ids.length) {
+      const { data: ppl } = await supabase.from('profiles').select('id, full_name, phone').in('id', ids);
+      (ppl || []).forEach((p: any) => { names[p.id] = p; });
+    }
+    return (rows || []).map((r: any) => ({ ...r, who: names[r.cleaner_id] || null }));
+  });
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+
+  async function decide(id: string, approve: boolean) {
+    setBusy(id); setMsg('');
+    const { data, error } = await supabase.rpc('admin_decide_leave', { p_id: id, p_approve: approve });
+    setBusy('');
+    if (error || !data?.ok) { setMsg(data?.reason || error?.message || 'Nie udało się zapisać.'); return; }
+    if (approve && data.clash > 0) setMsg(`⚠️ Zatwierdzono, ale sprzątaczka ma w tym czasie ${data.clash} przypisanych zleceń — przepisz je ręcznie.`);
+    reload();
+  }
+
+  const pending = (data || []).filter(r => r.status === 'pending');
+  const done = (data || []).filter(r => r.status !== 'pending');
+  const range = (r: any) => r.date_from === r.date_to ? fmtDay(r.date_from) : `${fmtDay(r.date_from)} – ${fmtDay(r.date_to)}`;
+
+  return (
+    <div className="space-y-3">
+      <Err text={error || msg} />
+      <h3 className="text-sm font-bold text-slate-700">Do zatwierdzenia ({pending.length})</h3>
+      <div className="card divide-y divide-slate-100">
+        {loading && <Empty text="Ładowanie..." />}
+        {!loading && pending.length === 0 && <Empty text="Brak wniosków urlopowych." />}
+        {pending.map(r => (
+          <div key={r.id} className="p-4 flex flex-wrap gap-3 items-center justify-between">
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-800">{r.who?.full_name || '—'}</p>
+              <p className="text-sm text-slate-700">🏖️ {range(r)}</p>
+              {r.reason && <p className="text-xs text-slate-500">Powód: {r.reason}</p>}
+              <p className="text-xs text-slate-400">Złożono {fmtStamp(r.created_at)}{r.who?.phone ? ` · tel. ${r.who.phone}` : ''}</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => decide(r.id, true)} disabled={busy === r.id} className="text-xs font-semibold px-3 py-2 rounded-lg bg-[#0E9E7A] text-white disabled:opacity-50">Zatwierdź</button>
+              <button onClick={() => decide(r.id, false)} disabled={busy === r.id} className="text-xs font-semibold px-3 py-2 rounded-lg border border-red-200 text-red-600 disabled:opacity-50">Odrzuć</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {done.length > 0 && (
+        <>
+          <h3 className="text-sm font-bold text-slate-700 pt-2">Rozpatrzone</h3>
+          <div className="card divide-y divide-slate-100">
+            {done.slice(0, 30).map(r => (
+              <div key={r.id} className="p-3 flex justify-between gap-3 text-sm">
+                <span className="truncate">{r.who?.full_name || '—'} · {range(r)}{r.reason ? ` · ${r.reason}` : ''}</span>
+                <span className={r.status === 'approved' ? 'text-green-700 font-semibold' : 'text-red-600 font-semibold'}>{r.status === 'approved' ? 'Zatwierdzony' : 'Odrzucony'}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -329,7 +400,7 @@ export function SettingsTab({ supabase, isOwner }: { supabase: any; isOwner: boo
 const ACTION_LABEL: Record<string, string> = {
   user_deleted: 'Usunięto konto', role_changed: 'Zmieniono rolę', setting_changed: 'Zmieniono ustawienie',
   refund_done: 'Wykonano zwrot', cleaner_approved: 'Zatwierdzono sprzątaczkę', cleaner_rejected: 'Odrzucono sprzątaczkę',
-  package_deleted: 'Usunięto pakiet', complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
+  package_deleted: 'Usunięto pakiet', leave_approved: 'Zatwierdzono urlop', leave_rejected: 'Odrzucono urlop', complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
 };
 
 const ROLE_PL: Record<string, string> = { owner: 'właściciel', manager: 'administrator', cleaner: 'sprzątaczka', client: 'klient' };
@@ -346,6 +417,7 @@ function auditLines(l: any): string[] {
   if (d.from && d.to) out.push(`Rola: ${ROLE_PL[d.from] || d.from} → ${ROLE_PL[d.to] || d.to}`);
   if (d.booking_date) out.push(`Zlecenie: ${d.booking_date} ${String(d.booking_time || '').slice(0, 5)} · ${SERVICE[d.booking_service] || d.booking_service || ''} · klient: ${d.booking_client || '—'}`);
   if (d.package) out.push(`Pakiet: ${d.package} · wykorzystano ${d.used}/${d.total}`);
+  if (d.leave_from) out.push(`Urlop: ${d.leave_from} – ${d.leave_to}${d.leave_reason ? ` · ${d.leave_reason}` : ''}`);
   if (d.amount != null) out.push(`Kwota zwrotu: ${d.amount} zł`);
   if (d.complaint_author || d.complaint_category) out.push(`Reklamacja od: ${d.complaint_author || '—'}${d.complaint_author_email ? ` · ${d.complaint_author_email}` : ''} · kategoria: ${CAT_PL[d.complaint_category] || d.complaint_category || '—'}`);
   if (d.setting_label || (d.old != null && d.new != null)) out.push(`${d.setting_label || l.target}: ${d.old} → ${d.new}`);

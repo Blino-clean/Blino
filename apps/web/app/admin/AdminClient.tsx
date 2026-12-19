@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, Fragment } from 'react';
-import { AlertsBar, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
+import { AlertsBar, LeaveTab, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 
@@ -76,7 +76,7 @@ export default function AdminClient({
 }) {
   const router = useRouter();
   const supabase = getSupabaseClient();
-  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'complaints' | 'settings' | 'audit'>('bookings');
+  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'leave' | 'complaints' | 'settings' | 'audit'>('bookings');
   const [grantSearch, setGrantSearch] = useState('');
   const [pkgList, setPkgList] = useState<any[]>([]);
   const [openPkg, setOpenPkg] = useState<string | null>(null);
@@ -195,7 +195,7 @@ export default function AdminClient({
 
         {/* Tabs */}
         <div className="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
-          {(['bookings', 'refunds', 'verify', 'complaints', 'cleaners', 'finance', 'packages', 'users', 'settings', 'audit'] as const).map(t => (
+          {(['bookings', 'refunds', 'verify', 'leave', 'complaints', 'cleaners', 'finance', 'packages', 'users', 'settings', 'audit'] as const).map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -203,7 +203,7 @@ export default function AdminClient({
                 tab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
               }`}
             >
-              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : t === 'packages' ? '🎁 Pakiety' : t === 'users' ? '👥 Użytkownicy' : t === 'refunds' ? '💸 Zwroty' : t === 'verify' ? '✅ Weryfikacja' : t === 'complaints' ? '⚠️ Reklamacje' : t === 'settings' ? '⚙️ Ustawienia' : '📜 Dziennik'}
+              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : t === 'packages' ? '🎁 Pakiety' : t === 'users' ? '👥 Użytkownicy' : t === 'refunds' ? '💸 Zwroty' : t === 'verify' ? '✅ Weryfikacja' : t === 'leave' ? '🏖️ Urlopy' : t === 'complaints' ? '⚠️ Reklamacje' : t === 'settings' ? '⚙️ Ustawienia' : '📜 Dziennik'}
             </button>
           ))}
         </div>
@@ -375,6 +375,7 @@ export default function AdminClient({
         {/* PACKAGES TAB */}
         {tab === 'refunds' && <RefundsTab supabase={supabase} />}
         {tab === 'verify' && <VerifyTab supabase={supabase} />}
+        {tab === 'leave' && <LeaveTab supabase={supabase} />}
         {tab === 'complaints' && <ComplaintsTab supabase={supabase} />}
         {tab === 'settings' && <SettingsTab supabase={supabase} isOwner={profile?.role === 'owner'} />}
         {tab === 'audit' && <AuditTab supabase={supabase} />}
@@ -664,6 +665,77 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
   const [rating, setRating] = useState(cleaner.rating ?? 5.0);
   const [saving, setSaving] = useState(false);
   const count = bookings.filter(b => b.cleaner?.id === cleaner.id).length;
+  const [profOpen, setProfOpen] = useState(false);
+  const [prof, setProf] = useState<any>(null);
+  const [profLoading, setProfLoading] = useState(false);
+  const [vacOpen, setVacOpen] = useState(false);
+  const [vacFrom, setVacFrom] = useState('');
+  const [vacTo, setVacTo] = useState('');
+  const [vacReason, setVacReason] = useState('urlop');
+  const [vacList, setVacList] = useState<{ id: string; blocked_date: string; reason: string | null }[]>([]);
+  const [vacMsg, setVacMsg] = useState('');
+  const todayStr = new Date().toISOString().split('T')[0];
+
+  useEffect(() => {
+    if (!profOpen || prof) return;
+    (async () => {
+      setProfLoading(true);
+      const [{ data: p }, { data: cp }, { data: rv }, { data: lv }] = await Promise.all([
+        supabase.from('profiles').select('email, phone, city, created_at').eq('id', cleaner.id).maybeSingle(),
+        supabase.from('cleaner_profiles').select('experience_years, languages, is_verified, total_jobs').eq('user_id', cleaner.id).maybeSingle(),
+        supabase.from('reviews').select('score').eq('cleaner_id', cleaner.id),
+        supabase.from('cleaner_leave_requests').select('id, date_from, date_to, status').eq('cleaner_id', cleaner.id)
+          .gte('date_to', new Date().toISOString().split('T')[0]).order('date_from'),
+      ]);
+      const scores = (rv ?? []).map((r: any) => Number(r.score)).filter((n: number) => !isNaN(n));
+      setProf({ p, cp, reviews: scores.length, avg: scores.length ? scores.reduce((a: number, b: number) => a + b, 0) / scores.length : null, leave: lv ?? [] });
+      setProfLoading(false);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profOpen]);
+
+  const myBookings = bookings.filter(b => b.cleaner?.id === cleaner.id);
+  const doneCount = myBookings.filter(b => b.status === 'completed').length;
+  const upcomingJobs = myBookings
+    .filter(b => ['assigned', 'confirmed', 'paid', 'in_progress'].includes(b.status) && b.scheduled_date >= todayStr)
+    .sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date)).slice(0, 5);
+
+  async function loadVac() {
+    const { data } = await supabase.from('cleaner_unavailability')
+      .select('id, blocked_date, reason').eq('cleaner_id', cleaner.id)
+      .gte('blocked_date', todayStr).order('blocked_date');
+    setVacList(data ?? []);
+  }
+  useEffect(() => { if (vacOpen) loadVac(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vacOpen]);
+
+  async function addVac() {
+    if (!vacFrom) return;
+    const end = vacTo && vacTo >= vacFrom ? vacTo : vacFrom;
+    const rows: { cleaner_id: string; blocked_date: string; reason: string | null }[] = [];
+    const d = new Date(vacFrom + 'T00:00:00Z');
+    const last = new Date(end + 'T00:00:00Z');
+    while (d <= last && rows.length < 120) {
+      rows.push({ cleaner_id: cleaner.id, blocked_date: d.toISOString().split('T')[0], reason: vacReason || null });
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    const { error } = await supabase.from('cleaner_unavailability')
+      .upsert(rows, { onConflict: 'cleaner_id,blocked_date', ignoreDuplicates: true });
+    if (error) { setVacMsg(`❌ ${error.message}`); return; }
+    const clash = bookings.filter(b => b.cleaner?.id === cleaner.id
+      && ['assigned', 'confirmed', 'paid'].includes(b.status)
+      && b.scheduled_date >= vacFrom && b.scheduled_date <= end).length;
+    setVacMsg(clash > 0
+      ? `✅ Urlop zapisany. ⚠️ W tym czasie ma już ${clash} przypisanych zleceń — trzeba je przepisać ręcznie.`
+      : '✅ Urlop zapisany. Algorytm nie przypisze jej zleceń w tych dniach.');
+    setVacFrom(''); setVacTo('');
+    loadVac();
+  }
+
+  async function removeVac(id: string) {
+    await supabase.from('cleaner_unavailability').delete().eq('id', id);
+    setVacList(prev => prev.filter(v => v.id !== id));
+  }
 
   const availableDistricts = getDistricts(cleaner, cities);
 
@@ -718,12 +790,98 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
             className="text-xs text-[#0E9E7A] font-medium border border-blue-200 px-2.5 py-1.5 rounded-lg hover:bg-[#EDF6FF]">
             {expanded ? 'Zwiń' : 'Edytuj'}
           </button>
+          <button onClick={() => setProfOpen(v => !v)}
+            className="text-xs text-slate-700 font-medium border border-slate-300 px-2.5 py-1.5 rounded-lg hover:bg-slate-50">
+            Profil
+          </button>
+          <button onClick={() => setVacOpen(v => !v)}
+            className="text-xs text-amber-700 font-medium border border-amber-200 px-2.5 py-1.5 rounded-lg hover:bg-amber-50">
+            Urlop
+          </button>
           <button onClick={toggleActive} disabled={toggling}
             className="text-xs text-slate-500 font-medium border border-slate-200 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 disabled:opacity-50">
             {cleaner.is_active ? 'Dezaktywuj' : 'Aktywuj'}
           </button>
         </div>
       </div>
+
+      {profOpen && (
+        <div className="border-t border-slate-100 p-4 bg-white space-y-3">
+          <p className="text-xs font-semibold text-slate-700">👤 Profil — {cleaner.full_name}</p>
+          {profLoading || !prof ? (
+            <p className="text-xs text-slate-400">Ładowanie...</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
+                <p><span className="text-slate-400">E-mail: </span>{prof.p?.email || '—'}</p>
+                <p><span className="text-slate-400">Telefon: </span>{prof.p?.phone || cleaner.phone || '—'}</p>
+                <p><span className="text-slate-400">Konto od: </span>{prof.p?.created_at ? new Date(prof.p.created_at).toLocaleDateString('pl-PL') : '—'}</p>
+                <p><span className="text-slate-400">Zatwierdzona: </span>{prof.cp?.is_verified ? '✅ tak' : '❌ nie'}</p>
+                <p><span className="text-slate-400">Doświadczenie: </span>{prof.cp?.experience_years ? `${prof.cp.experience_years} lat` : '—'}</p>
+                <p><span className="text-slate-400">Języki: </span>{prof.cp?.languages?.length ? prof.cp.languages.join(', ') : '—'}</p>
+                <p><span className="text-slate-400">Miasta: </span>{(cleaner.cities?.length ? cleaner.cities : [cleaner.city].filter(Boolean)).join(', ') || '—'}</p>
+                <p><span className="text-slate-400">Dzielnice: </span>{cleaner.districts?.length ? cleaner.districts.join(', ') : '—'}</p>
+                <p><span className="text-slate-400">Ocena: </span>{prof.avg != null ? `★ ${prof.avg.toFixed(1)} (${prof.reviews} opinii)` : 'brak opinii'}</p>
+                <p><span className="text-slate-400">Wykonane zlecenia: </span>{Math.max(Number(prof.cp?.total_jobs || 0), doneCount)}</p>
+              </div>
+              {cleaner.bio && <p className="text-xs text-slate-500 italic">„{cleaner.bio}”</p>}
+              <div>
+                <p className="text-xs font-semibold text-slate-600 mb-1">Najbliższe zlecenia</p>
+                {upcomingJobs.length === 0 ? <p className="text-xs text-slate-400">Brak zaplanowanych.</p> : (
+                  <ul className="text-xs text-slate-700 space-y-0.5">
+                    {upcomingJobs.map(b => (
+                      <li key={b.id}>{b.scheduled_date} {String(b.scheduled_time).slice(0, 5)} · {b.client?.full_name || 'klient'} · {STATUS_LABELS[b.status]?.label || b.status}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-600 mb-1">Urlopy i wnioski</p>
+                {prof.leave.length === 0 ? <p className="text-xs text-slate-400">Brak.</p> : (
+                  <ul className="text-xs text-slate-700 space-y-0.5">
+                    {prof.leave.map((l: any) => (
+                      <li key={l.id}>{l.date_from === l.date_to ? l.date_from : `${l.date_from} – ${l.date_to}`} · {l.status === 'approved' ? 'zatwierdzony' : l.status === 'rejected' ? 'odrzucony' : 'czeka na decyzję'}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {vacOpen && (
+        <div className="border-t border-amber-100 p-4 bg-amber-50/50 space-y-3">
+          <p className="text-xs font-semibold text-slate-700">🏖️ Urlop / nieobecność — {cleaner.full_name}</p>
+          <div className="flex flex-wrap gap-2">
+            <input type="date" value={vacFrom} min={todayStr}
+              onChange={e => { setVacFrom(e.target.value); if (vacTo && vacTo < e.target.value) setVacTo(''); }}
+              className="flex-1 min-w-[130px] border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+            <input type="date" value={vacTo} min={vacFrom || todayStr} onChange={e => setVacTo(e.target.value)}
+              title="Do (opcjonalnie)"
+              className="flex-1 min-w-[130px] border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+            <input type="text" value={vacReason} onChange={e => setVacReason(e.target.value)} placeholder="Powód"
+              className="flex-1 min-w-[110px] border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+            <button onClick={addVac} disabled={!vacFrom}
+              className="px-3 py-1.5 bg-slate-800 text-white text-sm font-semibold rounded-lg disabled:opacity-40">+ Dodaj</button>
+          </div>
+          <p className="text-xs text-slate-400">Pole „do” jest opcjonalne (jeden dzień, jeśli puste).</p>
+          {vacMsg && <p className="text-xs text-slate-700">{vacMsg}</p>}
+          {vacList.length === 0 ? (
+            <p className="text-xs text-slate-400">Brak zaplanowanych nieobecności.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {vacList.map(v => (
+                <span key={v.id} className="inline-flex items-center gap-1.5 bg-white border border-red-100 text-xs text-slate-700 rounded-full pl-2.5 pr-1.5 py-1">
+                  {new Date(v.blocked_date + 'T00:00:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}
+                  {v.reason ? ` · ${v.reason}` : ''}
+                  <button onClick={() => removeVac(v.id)} className="text-red-400 hover:text-red-600 font-bold">✕</button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {expanded && (
         <div className="border-t border-slate-100 p-4 bg-slate-50 space-y-5">
