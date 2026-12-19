@@ -21,9 +21,9 @@ export async function POST(req: NextRequest) {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const { data: booking } = await admin
+  const { data: booking, error: bErr } = await admin
     .from('bookings').select('id, client_id, status').eq('id', bookingId).maybeSingle();
-  if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
+  if (!booking) return NextResponse.json({ error: `Booking not found (${bErr?.message ?? 'brak wiersza'}; id ${String(bookingId).slice(0, 8)})` }, { status: 404 });
 
   if (booking.client_id !== user.id) {
     const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
