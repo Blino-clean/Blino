@@ -1,4 +1,5 @@
 'use client';
+import { includesNorm } from '../../lib/text';
 import { useState, useEffect, Fragment } from 'react';
 import { AlertsBar, LeaveTab, PayoutsTab, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
 import { useRouter } from 'next/navigation';
@@ -125,12 +126,12 @@ export default function AdminClient({
   const filteredBookings = bookings.filter(b => {
     if (statusFilter && b.status !== statusFilter) return false;
     if (search) {
-      const q = search.toLowerCase();
       return (
-        b.client?.full_name?.toLowerCase().includes(q) ||
-        b.cleaner?.full_name?.toLowerCase().includes(q) ||
-        b.address_snapshot?.city?.toLowerCase().includes(q) ||
-        b.id.includes(q)
+        includesNorm(b.client?.full_name, search) ||
+        includesNorm(b.cleaner?.full_name, search) ||
+        includesNorm(b.address_snapshot?.city, search) ||
+        includesNorm(b.address_snapshot?.district, search) ||
+        b.id.includes(search.trim())
       );
     }
     return true;
@@ -422,8 +423,7 @@ export default function AdminClient({
                     {users
                       .filter(u => u.role === 'client')
                       .filter(u => {
-                        const q = grantSearch.trim().toLowerCase();
-                        return !q || (u.full_name ?? '').toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q);
+                        return includesNorm(u.full_name, grantSearch) || includesNorm(u.email, grantSearch);
                       })
                       .map(u => (
                         <option key={u.id} value={u.id}>
@@ -1154,8 +1154,7 @@ function UsersTab({ users, isOwner, supabase, onRefresh }: {
   const list = users.filter(u => {
     if (roleFilter && u.role !== roleFilter) return false;
     if (!q) return true;
-    const s = q.toLowerCase();
-    return (u.full_name || '').toLowerCase().includes(s) || (u.email || '').toLowerCase().includes(s) || (u.phone || '').includes(s);
+    return includesNorm(u.full_name, q) || includesNorm(u.email, q) || (u.phone || '').includes(q.trim());
   });
 
   async function setRole(u: UserRow, role: string) {

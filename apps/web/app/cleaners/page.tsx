@@ -12,10 +12,8 @@ export default async function CleanersPage() {
 
   // Pobierz sprzątaczki z ich statystykami
   const { data: cleaners } = await supabase
-    .from('profiles')
+    .from('public_cleaners')
     .select('id, full_name, avatar_url, bio, city')
-    .eq('role', 'cleaner')
-    .eq('is_active', true)
     .order('full_name');
 
   // Dla każdej sprzątaczki pobierz agregat recenzji

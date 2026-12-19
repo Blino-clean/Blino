@@ -30,10 +30,9 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
 
   // Profil sprzątaczki
   const { data: cleaner } = await supabase
-    .from('profiles')
+    .from('public_cleaners')
     .select('id, full_name, avatar_url, bio, city, created_at')
     .eq('id', params.id)
-    .eq('role', 'cleaner')
     .single();
 
   if (!cleaner) notFound();

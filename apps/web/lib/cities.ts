@@ -1,3 +1,5 @@
+import { norm } from './text';
+
 export type District = {
   id: string;
   name: string;
@@ -48,4 +50,21 @@ export function getDistrictsByCity(cityId: string): District[] {
 /** Nazwy dzielnic miasta (jedno źródło prawdy dla całej aplikacji). */
 export function getDistrictNames(cityName: string): string[] {
   return getDistrictsByCity(cityName).map((d) => d.name);
+}
+
+/** Zamienia dowolny zapis dzielnicy (bez polskich znaków, z myślnikiem lub bez) na nazwę kanoniczną; nieznane zostawia bez zmian. */
+export function canonicalDistrict(name: string, cityName = 'Warszawa'): string {
+  const key = norm(name);
+  const hit = getDistrictsByCity(cityName).find((d) => norm(d.name) === key || norm(d.id) === key);
+  return hit ? hit.name : name;
+}
+
+/** Lista dzielnic z poprawionymi nazwami i bez duplikatów. */
+export function canonicalDistricts(list: string[] | null | undefined, cityName = 'Warszawa'): string[] {
+  const out: string[] = [];
+  for (const d of list ?? []) {
+    const c = canonicalDistrict(d, cityName);
+    if (!out.includes(c)) out.push(c);
+  }
+  return out;
 }

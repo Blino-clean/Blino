@@ -1,5 +1,5 @@
 'use client';
-import { getDistrictNames } from '../../lib/cities';
+import { getDistrictNames, canonicalDistricts } from '../../lib/cities';
 import { useState, useEffect } from 'react';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
@@ -47,7 +47,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
   const [events, setEvents] = useState(initEvents);
   const [reports, setReports] = useState(initReports);
   const [actionLoading, setActionLoading] = useState<string|null>(null);
-  const [districts, setDistricts] = useState<string[]>(profile.districts ?? []);
+  const [districts, setDistricts] = useState<string[]>(canonicalDistricts(profile.districts));
   const [districtsSaving, setDistrictsSaving] = useState(false);
   const [districtsSaved, setDistrictsSaved] = useState(false);
   const { lang, t } = useLang();
@@ -210,7 +210,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
 
   async function saveDistricts() {
     setDistrictsSaving(true);
-    await supabase.from('profiles').update({ districts }).eq('id', profile.id);
+    await supabase.from('profiles').update({ districts: canonicalDistricts(districts) }).eq('id', profile.id);
     setDistrictsSaving(false);
     setDistrictsSaved(true);
     setTimeout(() => setDistrictsSaved(false), 2500);
@@ -228,6 +228,12 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
             <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-[#13274F] font-bold text-sm">
               {profile.full_name?.[0] ?? '?'}
             </div>
+            <button
+              onClick={async () => { await supabase.auth.signOut(); window.location.href = '/login'; }}
+              className="ml-1 text-xs font-medium text-red-600 hover:bg-red-50 border border-red-100 rounded-lg px-2.5 py-1.5"
+            >
+              Wyloguj
+            </button>
           </div>
         </div>
       </header>

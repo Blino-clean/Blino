@@ -147,10 +147,8 @@ function NewBookingPage() {
     setCleanersLoading(true);
     const addr = addresses.find(a => a.id === addressId);
     const { data } = await supabase
-      .from('profiles')
-      .select('id, full_name, phone, avatar_url, bio, rating, districts')
-      .eq('role', 'cleaner')
-      .eq('is_active', true)
+      .from('public_cleaners')
+      .select('id, full_name, avatar_url, bio, rating, districts')
       .order('rating', { ascending: false });
     setCleaners(data ?? []);
     setCleanersLoading(false);
