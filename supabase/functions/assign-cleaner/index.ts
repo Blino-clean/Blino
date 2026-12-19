@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
       .eq('id', bookingId)
       .single();
 
-    if (bErr || !booking) return new Response(JSON.stringify({ error: 'Booking not found' }), { status: 404, headers: corsHeaders });
+    if (bErr || !booking) return new Response(JSON.stringify({ error: 'Booking not found', detail: bErr?.message ?? null, code: bErr?.code ?? null }), { status: 404, headers: corsHeaders });
 
     // ── Autoryzacja: klucz serwisowy (serwer/cron) albo zalogowany właściciel zlecenia / admin ──
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();

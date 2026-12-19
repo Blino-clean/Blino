@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({ bookingId }),
     });
     const out = await res.json().catch(() => ({}));
-    return NextResponse.json(out, { status: res.ok ? 200 : 502 });
+    return NextResponse.json(res.ok ? out : { ...out, error: `${out?.error ?? 'assign failed'}${out?.detail ? ' (' + out.detail + ')' : ''}` }, { status: res.ok ? 200 : 502 });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message ?? 'assign failed' }, { status: 502 });
   }
