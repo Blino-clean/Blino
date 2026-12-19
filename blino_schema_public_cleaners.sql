@@ -1,7 +1,7 @@
 -- Bezpieczny, publiczny widok sprzątaczek dla klientów: bez telefonu i e-maila.
 -- Widok działa z uprawnieniami właściciela (omija RLS), dlatego wybieramy tylko bezpieczne kolumny.
 create or replace view public.public_cleaners as
-  select id, full_name, avatar_url, bio, city, rating, districts, created_at
+  select id, full_name, avatar_url, bio, city, rating, districts, created_at, cities
   from public.profiles
   where role = 'cleaner' and is_active = true;
 

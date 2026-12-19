@@ -31,7 +31,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
   // Profil sprzątaczki
   const { data: cleaner } = await supabase
     .from('public_cleaners')
-    .select('id, full_name, avatar_url, bio, city, created_at')
+    .select('id, full_name, avatar_url, bio, city, cities, districts, created_at')
     .eq('id', params.id)
     .single();
 
@@ -94,9 +94,9 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
             </div>
             <div className="flex-1">
               <h2 className="text-xl font-bold text-slate-800">{cleaner.full_name}</h2>
-              {cleaner.city && (
+              {(cleaner.cities?.length || cleaner.city) && (
                 <p className="text-sm text-slate-500 flex items-center gap-1 mt-0.5">
-                  📍 {cleaner.city}
+                  📍 {cleaner.cities?.length ? cleaner.cities.join(', ') : cleaner.city}
                 </p>
               )}
               <p className="text-xs text-slate-400 mt-1">W zespole od {memberSince}</p>
@@ -113,6 +113,17 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
               )}
             </div>
           </div>
+
+          {cleaner.districts?.length > 0 && (
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Obsługiwane dzielnice</p>
+              <div className="flex flex-wrap gap-1.5">
+                {cleaner.districts.map((d: string) => (
+                  <span key={d} className="text-xs bg-slate-100 text-slate-700 rounded-full px-2.5 py-1">{d}</span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {cleaner.bio && (
             <p className="mt-4 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-4">

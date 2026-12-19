@@ -739,15 +739,24 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
 
   async function toggleActive() {
     setToggling(true);
-    await supabase.from('profiles').update({ is_active: !cleaner.is_active }).eq('id', cleaner.id);
+    const { data, error } = await supabase.from('profiles').update({ is_active: !cleaner.is_active }).eq('id', cleaner.id).select('id');
     setToggling(false);
+    if (error || !data?.length) {
+      alert(`Nie udało się zapisać zmiany. ${error?.message ?? 'Baza nie zezwoliła na zapis (brak uprawnień administratora do profili).'}`);
+      return;
+    }
     onRefresh();
   }
 
   async function saveProfile() {
     setSaving(true);
-    await supabase.from('profiles').update({ cities, districts, bio, rating }).eq('id', cleaner.id);
+    const { data, error } = await supabase.from('profiles').update({ cities, districts, bio, rating }).eq('id', cleaner.id).select('id');
     setSaving(false);
+    if (error || !data?.length) {
+      alert(`Nie udało się zapisać profilu. ${error?.message ?? 'Baza nie zezwoliła na zapis (brak uprawnień administratora do profili).'}`);
+      return;
+    }
+    alert('Zapisano.');
     onRefresh();
   }
 

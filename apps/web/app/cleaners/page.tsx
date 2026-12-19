@@ -13,7 +13,7 @@ export default async function CleanersPage() {
   // Pobierz sprzątaczki z ich statystykami
   const { data: cleaners } = await supabase
     .from('public_cleaners')
-    .select('id, full_name, avatar_url, bio, city')
+    .select('id, full_name, avatar_url, bio, city, districts')
     .order('full_name');
 
   // Dla każdej sprzątaczki pobierz agregat recenzji
@@ -85,6 +85,11 @@ export default async function CleanersPage() {
                   <div>
                     <p className="font-bold text-slate-800">{c.full_name}</p>
                     {c.city && <p className="text-xs text-slate-400">{c.city}</p>}
+                    {c.districts?.length > 0 && (
+                      <p className="text-xs text-slate-400 line-clamp-1">
+                        {c.districts.slice(0, 3).join(', ')}{c.districts.length > 3 ? ` +${c.districts.length - 3}` : ''}
+                      </p>
+                    )}
                   </div>
                 </div>
 
