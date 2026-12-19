@@ -52,19 +52,9 @@ export default function PayTokenPage() {
 
     async function load() {
       try {
-        const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/payment_tokens?token=eq.${token}&select=amount,expires_at,used,booking:booking_id(service_type,scheduled_date,scheduled_time,duration_hours,address_snapshot,client:profiles!bookings_client_id_fkey(full_name))`;
-
-        const res = await fetch(url, {
-          headers: {
-            apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-            Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!}`,
-          },
-        });
-
-        const rows = await res.json();
-        if (!rows?.length) { setState('error'); return; }
-
-        const row = rows[0];
+        const res = await fetch(`/api/payment/info?token=${encodeURIComponent(String(token))}`, { cache: 'no-store' });
+        if (!res.ok) { setState('error'); return; }
+        const row = await res.json();
         if (row.used) { setState('used'); return; }
         if (new Date(row.expires_at) < new Date()) { setState('expired'); return; }
 

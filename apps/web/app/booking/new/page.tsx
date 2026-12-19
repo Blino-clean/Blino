@@ -260,9 +260,10 @@ function NewBookingPage() {
         }),
       }).catch(() => {});
 
+      const { data: { session: sess } } = await supabase.auth.getSession();
       fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(sess ? { Authorization: `Bearer ${sess.access_token}` } : {}) },
         body: JSON.stringify({ bookingId: newBooking.id }),
       }).catch(() => {});
     }

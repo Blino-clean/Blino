@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { createSupabaseServer } from '../../../../lib/supabase-server';
 
 export async function POST(req: NextRequest) {
   const supabaseAdmin = createClient(
@@ -18,10 +19,14 @@ export async function POST(req: NextRequest) {
   const { bookingId } = await req.json();
   if (!bookingId) return NextResponse.json({ error: 'Missing bookingId' }, { status: 400 });
 
+  // Tylko zalogowany: właściciel zlecenia albo administrator
+  const { data: { user } } = await createSupabaseServer().auth.getUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
   // Sprawdź booking
   const { data: booking, error: bookingErr } = await supabaseAdmin
     .from('bookings')
-    .select('id, total_price, status')
+    .select('id, total_price, status, client_id')
     .eq('id', bookingId)
     .single();
 
@@ -29,6 +34,12 @@ export async function POST(req: NextRequest) {
   if (!booking) {
     const hint = bookingErr?.message ? ` (${bookingErr.message})` : '';
     return NextResponse.json({ error: `Booking not found${hint}` }, { status: 404 });
+  }
+  if (booking.client_id !== user.id) {
+    const { data: prof } = await supabaseAdmin.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    if (!prof || !['manager', 'owner'].includes(prof.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
   }
   if (booking.status !== 'pending_payment') {
     return NextResponse.json({ error: `Status: ${booking.status}` }, { status: 400 });

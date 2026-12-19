@@ -40,11 +40,27 @@ Deno.serve(async (req: Request) => {
     // ── 1. Pobierz booking ──────────────────────────────────────────────────
     const { data: booking, error: bErr } = await supabase
       .from('bookings')
-      .select('id, status, scheduled_date, scheduled_time, duration_hours, address_snapshot, preferred_cleaner_id, cleaner_id')
+      .select('id, client_id, status, scheduled_date, scheduled_time, duration_hours, address_snapshot, preferred_cleaner_id, cleaner_id')
       .eq('id', bookingId)
       .single();
 
     if (bErr || !booking) return new Response(JSON.stringify({ error: 'Booking not found' }), { status: 404, headers: corsHeaders });
+
+    // ── Autoryzacja: klucz serwisowy (serwer/cron) albo zalogowany właściciel zlecenia / admin ──
+    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+    let allowed = jwt !== '' && jwt === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!allowed && jwt) {
+      const { data: { user } } = await supabase.auth.getUser(jwt);
+      if (user) {
+        if (user.id === booking.client_id) {
+          allowed = true;
+        } else {
+          const { data: prof } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+          allowed = !!prof && ['manager', 'owner'].includes(prof.role);
+        }
+      }
+    }
+    if (!allowed) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
 
     if (['assigned', 'confirmed', 'in_progress', 'completed', 'cancelled'].includes(booking.status)) {
       return new Response(JSON.stringify({ ok: true, skipped: true }), { headers: corsHeaders });
