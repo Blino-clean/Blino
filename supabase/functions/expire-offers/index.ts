@@ -27,7 +27,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!serviceKey || req.headers.get('authorization') !== `Bearer ${serviceKey}`) {
+  const cronSecret = Deno.env.get('CRON_SECRET');
+  const okAuth = (!!serviceKey && req.headers.get('authorization') === `Bearer ${serviceKey}`) ||
+    (!!cronSecret && req.headers.get('x-cron-secret') === cronSecret);
+  if (!okAuth) {
     return json({ error: 'Unauthorized' }, 401);
   }
 

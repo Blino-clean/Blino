@@ -87,14 +87,21 @@ Deno.serve(async (req: Request) => {
       .neq('id', offerId);
 
     // 3. Zaktualizuj booking
-    await supabase.from('bookings')
+    const { data: upd, error: updErr } = await supabase.from('bookings')
       .update({ cleaner_id: offer.cleaner_id, status: 'assigned' })
-      .eq('id', offer.booking_id);
+      .eq('id', offer.booking_id)
+      .select('id');
+    if (updErr || !upd?.length) {
+      console.error('[accept-offer] booking update failed:', updErr?.message, offer.booking_id);
+      // Cofnij oznaczenie oferty, żeby sprzątaczka mogła spróbować ponownie
+      await supabase.from('booking_offers').update({ status: 'pending' }).eq('id', offerId);
+      return new Response(JSON.stringify({ error: 'Nie udało się przypisać zlecenia', detail: updErr?.message ?? 'brak wiersza' }), { status: 500, headers: corsHeaders });
+    }
 
     // 4. Pobierz dane do emaila
     const { data: booking } = await supabase
       .from('bookings')
-      .select('id, scheduled_date, scheduled_time, duration_hours, address_snapshot, user_id')
+      .select('id, scheduled_date, scheduled_time, duration_hours, address_snapshot, client_id')
       .eq('id', offer.booking_id)
       .single();
 
@@ -106,7 +113,7 @@ Deno.serve(async (req: Request) => {
 
     // 5. Email do klienta
     if (booking) {
-      const { data: { user: clientUser } } = await supabase.auth.admin.getUserById(booking.user_id);
+      const { data: { user: clientUser } } = await supabase.auth.admin.getUserById(booking.client_id);
       const clientEmail = clientUser?.email;
 
       if (clientEmail) {
