@@ -1029,6 +1029,34 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
             </select>
           </div>
 
+          {/* ── Opłacone, ale bez sprzątaczki: ręczne uruchomienie przydziału ── */}
+          {b.status === 'paid' && !b.cleaner && (
+            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+              <p className="text-sm font-bold text-blue-900 mb-1">🔄 Zlecenie opłacone, brak sprzątaczki</p>
+              <p className="text-xs text-blue-700 mb-3">Uruchom przydział jeszcze raz — oferta pójdzie do najlepiej dopasowanej sprzątaczki.</p>
+              <button
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    const r = await fetch('/api/booking/assign', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ bookingId: b.id }),
+                    });
+                    const j = await r.json().catch(() => ({}));
+                    alert(r.ok && j?.ok !== false ? 'Przydział uruchomiony. Sprawdź za chwilę, czy oferta poszła.' : `Nie udało się: ${j?.reason || j?.error || r.status}`);
+                  } catch { alert('Błąd połączenia.'); }
+                  setSaving(false);
+                  onRefresh();
+                }}
+                disabled={saving}
+                className="w-full py-2.5 bg-blue-600 text-white font-bold rounded-xl text-sm hover:bg-blue-700 disabled:opacity-50"
+              >
+                {saving ? 'Uruchamiam...' : 'Uruchom przydział sprzątaczki'}
+              </button>
+            </div>
+          )}
+
           {/* ── Tymczasowy przycisk: potwierdź płatność BLIK ── */}
           {b.status === 'pending_payment' && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
