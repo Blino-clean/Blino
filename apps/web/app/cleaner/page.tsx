@@ -36,12 +36,21 @@ export default async function CleanerPage() {
   } catch { redirect('/login'); }
 
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('bookings')
-      .select('id, client_id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, supplies_by_cleaner, cleaner_price, payout_status, client:profiles!bookings_client_id_fkey(full_name, phone)')
+      .select('*')
       .eq('cleaner_id', profile.id)
       .order('scheduled_date', { ascending: true })
       .limit(500);
+    if (error) console.error('[cleaner] bookings:', error.message);
+    // Dane klienta (imię, telefon) — osobno, bo nie każda sprzątaczka ma do nich dostęp
+    let clients: Record<string, any> = {};
+    const ids = Array.from(new Set((data || []).map((b: any) => b.client_id).filter(Boolean)));
+    if (ids.length) {
+      const { data: cl } = await supabase.from('profiles').select('id, full_name, phone').in('id', ids);
+      for (const c of cl || []) clients[c.id] = c;
+    }
+    for (const b of data || []) (b as any).client = clients[(b as any).client_id] ?? null;
     bookings = data || [];
   } catch {}
 
