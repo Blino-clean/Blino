@@ -88,6 +88,89 @@ export function AlertsBar({ bookings, supabase, onSelectBooking, onOpenTab }: {
   );
 }
 
+/* ---------- Wypłaty ---------- */
+export function PayoutsTab({ supabase }: { supabase: any }) {
+  const { data, loading, error, reload } = useLoad<any>(async () => {
+    const { data: rows, error } = await supabase.from('bookings')
+      .select('id, cleaner_id, scheduled_date, status, cleaner_price, payout_status, payout_paid_at')
+      .in('status', ['completed', 'cancelled']).gt('cleaner_price', 0)
+      .order('scheduled_date', { ascending: false }).limit(1000);
+    if (error) throw error;
+    const ids = Array.from(new Set((rows || []).map((r: any) => r.cleaner_id).filter(Boolean)));
+    let names: Record<string, any> = {};
+    if (ids.length) {
+      const { data: ppl } = await supabase.from('profiles').select('id, full_name, phone').in('id', ids);
+      (ppl || []).forEach((p: any) => { names[p.id] = p; });
+    }
+    return { rows: rows || [], names };
+  });
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState('');
+
+  async function pay(id: string) {
+    setBusy(id); setMsg('');
+    const { data: r, error } = await supabase.rpc('admin_mark_payout', { p_cleaner_id: id });
+    setBusy('');
+    if (error || !r?.ok) { setMsg(r?.reason || error?.message || 'Nie udało się zapisać.'); return; }
+    setMsg(`✅ Oznaczono jako wypłacone: ${fmtZl(r.amount)} (zleceń: ${r.jobs}).`);
+    reload();
+  }
+
+  const rows: any[] = data?.rows || [];
+  const names = data?.names || {};
+  const groups: Record<string, { pending: any[]; paidSum: number }> = {};
+  rows.forEach(r => {
+    if (!r.cleaner_id) return;
+    const g = (groups[r.cleaner_id] ||= { pending: [], paidSum: 0 });
+    if (r.payout_status === 'paid') g.paidSum += Number(r.cleaner_price || 0);
+    else g.pending.push(r);
+  });
+  const list = Object.entries(groups).map(([id, g]) => ({
+    id, who: names[id], pending: g.pending, paidSum: g.paidSum,
+    sum: g.pending.reduce((s, r) => s + Number(r.cleaner_price || 0), 0),
+  })).sort((a, b) => b.sum - a.sum);
+  const totalPending = list.reduce((s, x) => s + x.sum, 0);
+
+  return (
+    <div className="space-y-3">
+      <Err text={error || msg} />
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-600">
+        Do wypłaty łącznie: <strong className="text-slate-800">{fmtZl(totalPending)}</strong>. Wypłaty wykonujesz przelewem poza aplikacją, a tu klikasz „Wypłacone”. Sprzątaczka od razu widzi zmianę u siebie.
+      </div>
+      <div className="card divide-y divide-slate-100">
+        {loading && <Empty text="Ładowanie..." />}
+        {!loading && list.length === 0 && <Empty text="Brak zarobków do rozliczenia." />}
+        {list.map(x => (
+          <div key={x.id} className="p-4">
+            <div className="flex flex-wrap gap-3 items-center justify-between">
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-800">{x.who?.full_name || '—'}</p>
+                <p className="text-xs text-slate-500">{x.who?.phone ? `tel. ${x.who.phone} · ` : ''}wypłacono dotychczas: {fmtZl(x.paidSum)}</p>
+                <p className="text-sm mt-1">Do wypłaty: <strong className={x.sum > 0 ? 'text-amber-700' : 'text-slate-400'}>{fmtZl(x.sum)}</strong> <span className="text-xs text-slate-400">({x.pending.length} zleceń)</span></p>
+              </div>
+              <div className="flex gap-2">
+                {x.pending.length > 0 && (
+                  <button onClick={() => setOpen(open === x.id ? '' : x.id)} className="text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 text-slate-600">{open === x.id ? 'Zwiń' : 'Zlecenia'}</button>
+                )}
+                <button onClick={() => pay(x.id)} disabled={busy === x.id || x.sum <= 0}
+                  className="text-xs font-semibold px-3 py-2 rounded-lg bg-[#0E9E7A] text-white disabled:opacity-40">Wypłacone</button>
+              </div>
+            </div>
+            {open === x.id && (
+              <ul className="mt-3 text-xs text-slate-600 space-y-0.5">
+                {x.pending.map((r: any) => (
+                  <li key={r.id}>{r.scheduled_date} · {fmtZl(r.cleaner_price)}{r.status === 'cancelled' ? ' · odwołane (opłata)' : ''}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Urlopy ---------- */
 export function LeaveTab({ supabase }: { supabase: any }) {
   const { data, loading, error, reload } = useLoad<any[]>(async () => {
@@ -400,7 +483,7 @@ export function SettingsTab({ supabase, isOwner }: { supabase: any; isOwner: boo
 const ACTION_LABEL: Record<string, string> = {
   user_deleted: 'Usunięto konto', role_changed: 'Zmieniono rolę', setting_changed: 'Zmieniono ustawienie',
   refund_done: 'Wykonano zwrot', cleaner_approved: 'Zatwierdzono sprzątaczkę', cleaner_rejected: 'Odrzucono sprzątaczkę',
-  package_deleted: 'Usunięto pakiet', leave_approved: 'Zatwierdzono urlop', leave_rejected: 'Odrzucono urlop', complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
+  package_deleted: 'Usunięto pakiet', payout_done: 'Oznaczono wypłatę', leave_approved: 'Zatwierdzono urlop', leave_rejected: 'Odrzucono urlop', complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
 };
 
 const ROLE_PL: Record<string, string> = { owner: 'właściciel', manager: 'administrator', cleaner: 'sprzątaczka', client: 'klient' };
@@ -417,6 +500,7 @@ function auditLines(l: any): string[] {
   if (d.from && d.to) out.push(`Rola: ${ROLE_PL[d.from] || d.from} → ${ROLE_PL[d.to] || d.to}`);
   if (d.booking_date) out.push(`Zlecenie: ${d.booking_date} ${String(d.booking_time || '').slice(0, 5)} · ${SERVICE[d.booking_service] || d.booking_service || ''} · klient: ${d.booking_client || '—'}`);
   if (d.package) out.push(`Pakiet: ${d.package} · wykorzystano ${d.used}/${d.total}`);
+  if (d.payout_amount != null) out.push(`Wypłata: ${d.payout_amount} zł · zleceń: ${d.payout_jobs}`);
   if (d.leave_from) out.push(`Urlop: ${d.leave_from} – ${d.leave_to}${d.leave_reason ? ` · ${d.leave_reason}` : ''}`);
   if (d.amount != null) out.push(`Kwota zwrotu: ${d.amount} zł`);
   if (d.complaint_author || d.complaint_category) out.push(`Reklamacja od: ${d.complaint_author || '—'}${d.complaint_author_email ? ` · ${d.complaint_author_email}` : ''} · kategoria: ${CAT_PL[d.complaint_category] || d.complaint_category || '—'}`);

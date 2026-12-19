@@ -1,7 +1,8 @@
 'use client';
 import { useState, useEffect, Fragment } from 'react';
-import { AlertsBar, LeaveTab, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
+import { AlertsBar, LeaveTab, PayoutsTab, RefundsTab, VerifyTab, ComplaintsTab, SettingsTab, AuditTab, ExportCsv } from './AdminTools';
 import { useRouter } from 'next/navigation';
+import { CITIES as CITIES_DEF } from '../../lib/cities';
 import { getSupabaseClient } from '../../lib/supabase-client';
 
 type Booking = {
@@ -76,7 +77,7 @@ export default function AdminClient({
 }) {
   const router = useRouter();
   const supabase = getSupabaseClient();
-  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'leave' | 'complaints' | 'settings' | 'audit'>('bookings');
+  const [tab, setTab] = useState<'bookings' | 'cleaners' | 'finance' | 'packages' | 'users' | 'refunds' | 'verify' | 'leave' | 'payouts' | 'complaints' | 'settings' | 'audit'>('bookings');
   const [grantSearch, setGrantSearch] = useState('');
   const [pkgList, setPkgList] = useState<any[]>([]);
   const [openPkg, setOpenPkg] = useState<string | null>(null);
@@ -195,7 +196,7 @@ export default function AdminClient({
 
         {/* Tabs */}
         <div className="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
-          {(['bookings', 'refunds', 'verify', 'leave', 'complaints', 'cleaners', 'finance', 'packages', 'users', 'settings', 'audit'] as const).map(t => (
+          {(['bookings', 'refunds', 'verify', 'leave', 'payouts', 'complaints', 'cleaners', 'finance', 'packages', 'users', 'settings', 'audit'] as const).map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -203,7 +204,7 @@ export default function AdminClient({
                 tab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
               }`}
             >
-              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : t === 'packages' ? '🎁 Pakiety' : t === 'users' ? '👥 Użytkownicy' : t === 'refunds' ? '💸 Zwroty' : t === 'verify' ? '✅ Weryfikacja' : t === 'leave' ? '🏖️ Urlopy' : t === 'complaints' ? '⚠️ Reklamacje' : t === 'settings' ? '⚙️ Ustawienia' : '📜 Dziennik'}
+              {t === 'bookings' ? '📋 Zlecenia' : t === 'cleaners' ? '🧹 Sprzątaczki' : t === 'finance' ? '💰 Finanse' : t === 'packages' ? '🎁 Pakiety' : t === 'users' ? '👥 Użytkownicy' : t === 'refunds' ? '💸 Zwroty' : t === 'verify' ? '✅ Weryfikacja' : t === 'leave' ? '🏖️ Urlopy' : t === 'payouts' ? '💳 Wypłaty' : t === 'complaints' ? '⚠️ Reklamacje' : t === 'settings' ? '⚙️ Ustawienia' : '📜 Dziennik'}
             </button>
           ))}
         </div>
@@ -376,6 +377,7 @@ export default function AdminClient({
         {tab === 'refunds' && <RefundsTab supabase={supabase} />}
         {tab === 'verify' && <VerifyTab supabase={supabase} />}
         {tab === 'leave' && <LeaveTab supabase={supabase} />}
+        {tab === 'payouts' && <PayoutsTab supabase={supabase} />}
         {tab === 'complaints' && <ComplaintsTab supabase={supabase} />}
         {tab === 'settings' && <SettingsTab supabase={supabase} isOwner={profile?.role === 'owner'} />}
         {tab === 'audit' && <AuditTab supabase={supabase} />}
@@ -634,13 +636,9 @@ function FinRow({ label, value, color = 'text-slate-800', bold = false }: {
   );
 }
 
-const POLISH_DISTRICTS: Record<string, string[]> = {
-  'Katowice': ['Śródmieście','Koszutka','Brynów','Ligota','Piotrowice','Panewniki','Załęże','Bogucice','Dąb','Wełnowiec','Józefowiec','Zawodzie','Giszowiec','Nikiszowiec','Murcki','Kostuchna','Zarzecze','Podlesie','Ochojec'],
-  'Kraków': ['Stare Miasto','Kazimierz','Podgórze','Nowa Huta','Krowodrza','Bronowice','Prądnik Biały','Prądnik Czerwony','Mistrzejowice','Bieńczyce','Czyżyny','Łagiewniki','Swoszowice','Dębniki','Zwierzyniec'],
-  'Warszawa': ['Śródmieście','Mokotów','Ursynów','Wilanów','Wola','Żoliborz','Praga Północ','Praga Południe','Targówek','Bielany','Bemowo','Ochota','Włochy','Ursus','Wawer'],
-  'Wrocław': ['Stare Miasto','Śródmieście','Krzyki','Fabryczna','Psie Pole','Nowy Dwór','Grabiszyn','Gajowice','Borek'],
-  'Poznań': ['Stare Miasto','Nowe Miasto','Grunwald','Wilda','Jeżyce','Piątkowo','Winogrady','Rataje'],
-};
+const POLISH_DISTRICTS: Record<string, string[]> = Object.fromEntries(
+  CITIES_DEF.map(c => [c.name, c.districts.map(d => d.name)])
+);
 const DEFAULT_DISTRICTS = ['Centrum','Śródmieście','Północ','Południe','Wschód','Zachód'];
 
 function getDistricts(cleaner: Cleaner, cities: string[]) {

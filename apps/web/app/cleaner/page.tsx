@@ -38,10 +38,10 @@ export default async function CleanerPage() {
   try {
     const { data } = await supabase
       .from('bookings')
-      .select('id, client_id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, supplies_by_cleaner, cleaner_price, client:profiles!bookings_client_id_fkey(full_name, phone)')
+      .select('id, client_id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, supplies_by_cleaner, cleaner_price, payout_status, client:profiles!bookings_client_id_fkey(full_name, phone)')
       .eq('cleaner_id', profile.id)
       .order('scheduled_date', { ascending: true })
-      .limit(50);
+      .limit(500);
     bookings = data || [];
   } catch {}
 

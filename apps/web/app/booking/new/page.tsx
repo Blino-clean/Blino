@@ -5,7 +5,7 @@ import { LangSwitcher } from '../../../components/LangSwitcher';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
 import Image from 'next/image';
-import { CITIES, getDistrictsByCity } from '../../../lib/cities';
+import { CITIES, getDistrictsByCity, getDistrictNames } from '../../../lib/cities';
 import { useSettings } from '../../../lib/useSettings';
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
@@ -122,7 +122,7 @@ function NewBookingPage() {
         if (p.time) setTime(p.time);
         if (p.hours && !(pkgHours > 0)) setHours(Number(p.hours));
         if (p.service) setService(p.service);
-        if (p.city) setDistrict(p.city);
+        if (p.district) setDistrict(p.district);
         sessionStorage.removeItem('pending_booking');
         fromLanding = true;
         setStep('datetime');
@@ -155,6 +155,9 @@ function NewBookingPage() {
     setCleaners(data ?? []);
     setCleanersLoading(false);
   }
+
+  const selectedAddr = addresses.find(a => a.id === addressId);
+  const effDistrict: string = selectedAddr?.district || district;
 
   function goToStep(next: Step) {
     if (next === 'cleaner' && cleaners.length === 0) loadCleaners();
@@ -205,7 +208,7 @@ function NewBookingPage() {
       address_snapshot: addr ? {
         street: addr.street, city: addr.city,
         postal_code: addr.postal_code, floor: addr.floor,
-        district: district || null,
+        district: effDistrict || null,
       } : {},
     });
 
@@ -420,19 +423,20 @@ function NewBookingPage() {
             )}
             {addresses.length > 0 && (
               <div className="mt-5 space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-2">
-                    {t('book_district_label')}
-                  </label>
-                  <input
-                    type="text"
-                    value={district}
-                    onChange={e => setDistrict(e.target.value)}
-                    placeholder={t('book_district_placeholder')}
-                    className="input-field text-sm"
-                  />
-                  <p className="text-xs text-slate-400 mt-1">{t('book_district_hint')}</p>
-                </div>
+                {selectedAddr?.district ? (
+                  <p className="text-sm text-slate-600">📍 {t('book_district_label')}: <strong className="text-slate-800">{selectedAddr.district}</strong>, {selectedAddr.city}</p>
+                ) : (
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      {t('book_district_label')}
+                    </label>
+                    <select value={district} onChange={e => setDistrict(e.target.value)} className="input-field text-sm">
+                      <option value="">{t('book_district_placeholder')}</option>
+                      {getDistrictNames(selectedAddr?.city || 'Warszawa').map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                    <p className="text-xs text-slate-400 mt-1">{t('book_district_hint')}</p>
+                  </div>
+                )}
                 <button onClick={() => setStep('datetime')} className="btn-primary">{t('book_next')}</button>
               </div>
             )}
@@ -584,7 +588,7 @@ function NewBookingPage() {
                           <div className="flex flex-wrap gap-1 mt-2">
                             {cl.districts.map((d: string) => (
                               <span key={d} className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                                district && d.toLowerCase() === district.toLowerCase()
+                                effDistrict && d.toLowerCase().replace(/[-\s]+/g, ' ') === effDistrict.toLowerCase().replace(/[-\s]+/g, ' ')
                                   ? 'bg-[#EDF6FF] text-[#13274F]'
                                   : 'bg-slate-100 text-slate-500'
                               }`}>{d}</span>

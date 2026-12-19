@@ -1,4 +1,5 @@
 'use client';
+import { getDistrictNames } from '../../lib/cities';
 import { useState, useEffect } from 'react';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
@@ -37,11 +38,7 @@ function formatShort(d: string) {
   return new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
 }
 
-const WARSAW_DISTRICTS = [
-  'Bemowo','Białołęka','Bielany','Mokotów','Ochota','Praga-Południe','Praga-Północ',
-  'Rembertów','Śródmieście','Targówek','Ursus','Ursynów','Wawer','Wesoła',
-  'Wilanów','Włochy','Wola','Żoliborz',
-];
+const WARSAW_DISTRICTS = getDistrictNames('Warszawa');
 
 export default function CleanerClient({ profile, verified = true, bookings, calendarEvents: initEvents, reports: initReports }: any) {
   const supabase = getSupabaseClient();
@@ -134,12 +131,28 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
   const history = bookings.filter(b => ['completed','cancelled'].includes(b.status));
 
   const now = new Date();
-  const thisMonth = bookings.filter(b => {
+  // Zarobek ze zlecenia: ukończone = cleaner_price (awaryjnie 82% ceny); odwołane z opłatą = cleaner_price (część opłaty)
+  const earnOf = (b: any) => b.status === 'completed'
+    ? Number(b.cleaner_price ?? b.total_price * 0.82)
+    : Number(b.cleaner_price ?? 0);
+  const paidJobs = bookings
+    .filter((b: any) => b.status === 'completed' || (b.status === 'cancelled' && Number(b.cleaner_price ?? 0) > 0))
+    .sort((x: any, y: any) => String(y.scheduled_date).localeCompare(String(x.scheduled_date)));
+  const thisMonth = paidJobs.filter((b: any) => {
     const d = new Date(b.scheduled_date);
-    return b.status === 'completed' && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   });
-  const monthEarnings = thisMonth.reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.82), 0);
-  const totalEarnings = history.filter(b => b.status === 'completed').reduce((s,b) => s + (b.cleaner_price ?? b.total_price * 0.82), 0);
+  const monthEarnings = thisMonth.reduce((s: number, b: any) => s + earnOf(b), 0);
+  const totalEarnings = paidJobs.reduce((s: number, b: any) => s + earnOf(b), 0);
+  const pendingTotal = (paidJobs as any[]).filter(b => b.payout_status !== 'paid').reduce((sum: number, b: any) => sum + earnOf(b), 0);
+  const byMonth: { key: string; label: string; sum: number; n: number }[] = [];
+  for (const b of paidJobs as any[]) {
+    const d = new Date(b.scheduled_date);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    let row = byMonth.find(r => r.key === key);
+    if (!row) { row = { key, label: d.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }), sum: 0, n: 0 }; byMonth.push(row); }
+    row.sum += earnOf(b); row.n += 1;
+  }
 
   async function updateStatus(id: string, status: string) {
     setActionLoading(id);
@@ -447,35 +460,57 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
         )}
 
         {tab === 'earnings' && (<>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
               <p className="text-xs text-slate-500 mb-1">Ten miesiąc</p>
               <p className="text-2xl font-bold text-green-600">{monthEarnings.toFixed(2)} zł</p>
               <p className="text-xs text-slate-400 mt-1">{thisMonth.length} zleceń</p>
             </div>
+            <div className="bg-amber-50 rounded-2xl border border-amber-200 p-4 text-center">
+              <p className="text-xs text-amber-700 mb-1">Do wypłaty</p>
+              <p className="text-2xl font-bold text-amber-700">{pendingTotal.toFixed(2)} zł</p>
+              <p className="text-xs text-amber-600/70 mt-1">oczekuje</p>
+            </div>
             <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
               <p className="text-xs text-slate-500 mb-1">Łącznie</p>
               <p className="text-2xl font-bold text-slate-800">{totalEarnings.toFixed(2)} zł</p>
-              <p className="text-xs text-slate-400 mt-1">{history.filter((b:any)=>b.status==='completed').length} zleceń</p>
+              <p className="text-xs text-slate-400 mt-1">{paidJobs.length} zleceń</p>
             </div>
           </div>
+          {byMonth.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100">
+                <h3 className="font-semibold text-slate-800">Miesiąc po miesiącu</h3>
+              </div>
+              {byMonth.slice(0, 12).map(r => (
+                <div key={r.key} className="px-4 py-2.5 border-b border-slate-50 last:border-0 flex items-center justify-between">
+                  <p className="text-sm text-slate-700 capitalize">{r.label} <span className="text-xs text-slate-400">· {r.n} zleceń</span></p>
+                  <p className="font-semibold text-slate-800">{r.sum.toFixed(2)} zł</p>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-100">
-              <h3 className="font-semibold text-slate-800">Historia wypłat</h3>
+              <h3 className="font-semibold text-slate-800">Historia zarobków</h3>
             </div>
-            {history.filter((b:any)=>b.status==='completed').length===0
+            {paidJobs.length === 0
               ? <p className="text-center text-slate-400 text-sm py-8">Brak ukończonych zleceń</p>
-              : history.filter((b:any)=>b.status==='completed').map((b:any)=>(
+              : paidJobs.map((b: any) => (
                 <div key={b.id} className="px-4 py-3 border-b border-slate-50 last:border-0 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-slate-800">{formatShort(b.scheduled_date)} · {SERVICE_LABELS[b.service_type]??b.service_type}</p>
-                    <p className="text-xs text-slate-400">{b.address_snapshot?.city}</p>
+                    <p className="text-sm font-medium text-slate-800">{formatShort(b.scheduled_date)} · {SERVICE_LABELS[b.service_type] ?? b.service_type}</p>
+                    <p className="text-xs text-slate-400">{b.address_snapshot?.city}{b.status === 'cancelled' ? ' · odwołane (opłata za późne odwołanie)' : ''}</p>
                   </div>
-                  <p className="font-semibold text-green-600">+{(b.cleaner_price??b.total_price*0.65).toFixed(2)} zł</p>
+                  <div className="text-right">
+                    <p className="font-semibold text-green-600">+{earnOf(b).toFixed(2)} zł</p>
+                    <p className={`text-xs ${b.payout_status === 'paid' ? 'text-green-600' : 'text-amber-600'}`}>{b.payout_status === 'paid' ? 'Wypłacone' : 'Oczekuje na wypłatę'}</p>
+                  </div>
                 </div>
               ))
             }
           </div>
+          <p className="text-xs text-slate-400 text-center px-4">„Do wypłaty” to zarobki, które jeszcze nie zostały Ci wypłacone. O terminach wypłat poinformuje Cię administrator.</p>
         </>)}
       </div>
     </div>
@@ -502,7 +537,7 @@ function BookingCard({ booking: b, onAction, loading }: any) {
         </div>
       )}
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-green-600">+{(b.cleaner_price??b.total_price*0.65).toFixed(2)} zł</p>
+        <p className="text-sm font-semibold text-green-600">+{Number(b.cleaner_price ?? b.total_price * 0.82).toFixed(2)} zł</p>
         {b.supplies_by_cleaner && <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">Własne środki</span>}
       </div>
       {b.status==='paid' && <button onClick={()=>onAction(b.id,'confirmed')} disabled={loading} className="w-full py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50">{loading?'...':'✓ Potwierdź zlecenie'}</button>}

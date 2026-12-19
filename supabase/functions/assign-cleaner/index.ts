@@ -51,7 +51,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const bookingCity: string = (booking.address_snapshot?.city ?? '').toLowerCase().trim();
-    const bookingDistrict: string = (booking.address_snapshot?.district ?? '').toLowerCase().trim();
+    const normD = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[-\s]+/g, ' ').trim();
+    const bookingDistrict: string = normD(booking.address_snapshot?.district ?? '');
     const scheduledDate: string = booking.scheduled_date;
     const scheduledTime: string = booking.scheduled_time;
     const durationHours: number = Number(booking.duration_hours);
@@ -126,7 +127,7 @@ Deno.serve(async (req: Request) => {
       )
       .map((c: any) => {
         let score = 0;
-        const cDistricts: string[] = (c.districts ?? []).map((d: string) => d.toLowerCase());
+        const cDistricts: string[] = (c.districts ?? []).map((d: string) => normD(d));
         const cCities: string[] = (c.cities ?? []).map((ci: string) => ci.toLowerCase());
 
         // Priorytet 1: ta sama dzielnica

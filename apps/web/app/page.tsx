@@ -6,6 +6,7 @@ import { BlinoLogo } from '../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../lib/supabase-client';
 import { useSettings } from '../lib/useSettings';
+import { CITIES } from '../lib/cities';
 
 const MIN_DATE = () => {
   const d = new Date();
@@ -346,9 +347,9 @@ export default function LandingPage() {
   const [city, setCity] = useState('');
   const [district, setDistrict] = useState('');
 
-  const CITIES_DATA: Record<string, string[]> = {
-    'Warszawa': ['Śródmieście','Mokotów','Ursynów','Wilanów','Wola','Żoliborz','Praga Północ','Praga Południe','Targówek','Bielany','Bemowo','Ochota','Włochy','Ursus','Wawer'],
-  };
+  const CITIES_DATA: Record<string, string[]> = Object.fromEntries(
+    CITIES.map(c => [c.name, c.districts.map(d => d.name)])
+  );
   const CITIES_LIST = Object.keys(CITIES_DATA);
 
   // Auth
@@ -405,7 +406,7 @@ export default function LandingPage() {
     setError('');
 
     // Zapisz dane rezerwacji w sessionStorage żeby przekazać po logowaniu
-    sessionStorage.setItem('pending_booking', JSON.stringify({ date, time, hours, service, city: `${city}, ${district}` }));
+    sessionStorage.setItem('pending_booking', JSON.stringify({ date, time, hours, service, city, district }));
 
     if (authMode === 'register') {
       const { error: signUpErr } = await supabase.auth.signUp({
