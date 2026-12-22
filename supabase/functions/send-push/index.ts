@@ -20,6 +20,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { getCaller } from '../_shared/common.ts';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
@@ -27,6 +28,9 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
+
+  // Tylko serwer: bez tego każdy mógłby wysyłać powiadomienia do dowolnego użytkownika
+  if (!(await getCaller(req))?.server) return json({ error: 'Unauthorized' }, 401);
 
   try {
     const { userId, title, body, data } = await req.json();

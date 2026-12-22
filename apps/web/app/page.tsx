@@ -7,11 +7,16 @@ import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../lib/supabase-client';
 import { useSettings } from '../lib/useSettings';
 import { CITIES } from '../lib/cities';
+import { LANGUAGES, setLang, type Lang } from '../lib/i18n';
+import { useLang } from '../lib/useLang';
+import { savePending } from '../lib/pendingBooking';
+import { Turnstile, TURNSTILE_ENABLED, resetTurnstile } from '../components/Turnstile';
 
+// Najbliższy termin na stronie głównej: jutro (czas lokalny). Zamówienie na dziś jest dostępne po zalogowaniu.
 const MIN_DATE = () => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+  return d.toLocaleDateString('sv-SE');
 };
 
 type BookStep = 'form' | 'auth' | 'done';
@@ -38,7 +43,7 @@ const T = {
     districtLabel: 'Dzielnica',
     districtPlaceholder: 'Wybierz dzielnicę',
     cta: (p: number) => `Zamów za ${p} zł →`,
-    note: 'Płatność po potwierdzeniu · Bezpieczne Przelewy24',
+    note: 'Płatność z góry online: BLIK lub karta',
     how: 'Jak to działa?',
     steps: [
       { t: 'Wybierz termin', d: 'Podaj datę, godzinę i ile godzin potrzebujesz.' },
@@ -46,7 +51,7 @@ const T = {
       { t: 'Gotowe!', d: 'Zespół przyjedzie punktualnie. Oceń usługę po zakończeniu.' },
     ],
     stepLabel: 'Krok',
-    err: 'Uzupełnij datę, godzinę i miasto.',
+    err: 'Uzupełnij datę, godzinę, miasto i dzielnicę.',
     authTitle: (m: string) => `Ostatni krok — ${m === 'register' ? 'utwórz konto' : 'zaloguj się'}`,
     yourOrder: 'Twoje zamówienie',
     newAccount: 'Nowe konto',
@@ -59,7 +64,7 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Utwórz konto i zamów →' : 'Zaloguj się i zamów →',
     loading: 'Chwila...',
     back: '← Wróć',
-    proof: ['4.9/5 średnia ocena zespołu','Weryfikowani specjaliści','Bezpieczna płatność online (Przelewy24)'],
+    proof: ['Cena znana z góry','Weryfikowani specjaliści','Bezpieczna płatność online (Przelewy24)'],
   },
   en: {
     tagline: 'Cleaning on demand',
@@ -82,7 +87,7 @@ const T = {
     districtLabel: 'District',
     districtPlaceholder: 'Select district',
     cta: (p: number) => `Book for ${p} zł →`,
-    note: 'Payment on confirmation · Secure Przelewy24',
+    note: 'Pay online in advance: BLIK or card',
     how: 'How it works',
     steps: [
       { t: 'Pick a slot', d: 'Choose date, time and how many hours you need.' },
@@ -103,7 +108,7 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Create account & book →' : 'Log in & book →',
     loading: 'Just a sec...',
     back: '← Back',
-    proof: ['4.9/5 average team rating','Verified professionals','Secure online payment (Przelewy24)'],
+    proof: ['Price known upfront','Verified professionals','Secure online payment (Przelewy24)'],
   },
   uk: {
     tagline: 'Прибирання на вимогу',
@@ -126,7 +131,7 @@ const T = {
     districtLabel: 'Район',
     districtPlaceholder: 'Оберіть район',
     cta: (p: number) => `Замовити за ${p} zł →`,
-    note: 'Оплата після підтвердження · Безпечно через Przelewy24',
+    note: 'Оплата онлайн наперед: BLIK або картка',
     how: 'Як це працює?',
     steps: [
       { t: 'Оберіть термін', d: 'Вкажіть дату, час і скільки годин потрібно.' },
@@ -147,7 +152,7 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Створити акаунт і замовити →' : 'Увійти і замовити →',
     loading: 'Зачекайте...',
     back: '← Назад',
-    proof: ['4.9/5 середня оцінка команди','Перевірені фахівці','Безпечна оплата онлайн (Przelewy24)'],
+    proof: ['Ціна відома заздалегідь','Перевірені фахівці','Безпечна оплата онлайн (Przelewy24)'],
   },
   ru: {
     tagline: 'Уборка по запросу',
@@ -170,7 +175,7 @@ const T = {
     districtLabel: 'Район',
     districtPlaceholder: 'Выберите район',
     cta: (p: number) => `Заказать за ${p} zł →`,
-    note: 'Оплата после подтверждения · Безопасно через Przelewy24',
+    note: 'Оплата онлайн заранее: BLIK или карта',
     how: 'Как это работает?',
     steps: [
       { t: 'Выберите время', d: 'Укажите дату, время и сколько часов нужно.' },
@@ -191,7 +196,7 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Создать аккаунт и заказать →' : 'Войти и заказать →',
     loading: 'Подождите...',
     back: '← Назад',
-    proof: ['4.9/5 средняя оценка','Проверенные специалисты','Безопасная оплата (Przelewy24)'],
+    proof: ['Цена известна заранее','Проверенные специалисты','Безопасная оплата (Przelewy24)'],
   },
   de: {
     tagline: 'Reinigung auf Abruf',
@@ -214,7 +219,7 @@ const T = {
     districtLabel: 'Stadtteil',
     districtPlaceholder: 'Stadtteil wählen',
     cta: (p: number) => `Buchen für ${p} zł →`,
-    note: 'Zahlung nach Bestätigung · Sicher via Przelewy24',
+    note: 'Online-Vorauszahlung: BLIK oder Karte',
     how: 'Wie funktioniert es?',
     steps: [
       { t: 'Termin wählen', d: 'Datum, Uhrzeit und Stundenzahl angeben.' },
@@ -235,7 +240,7 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Konto erstellen & buchen →' : 'Anmelden & buchen →',
     loading: 'Moment...',
     back: '← Zurück',
-    proof: ['4.9/5 Durchschnittsbewertung','Geprüfte Fachleute','Sichere Zahlung (Przelewy24)'],
+    proof: ['Preis vorab bekannt','Geprüfte Fachleute','Sichere Zahlung (Przelewy24)'],
   },
   es: {
     tagline: 'Limpieza a demanda',
@@ -258,7 +263,7 @@ const T = {
     districtLabel: 'Barrio',
     districtPlaceholder: 'Elegir barrio',
     cta: (p: number) => `Pedir por ${p} zł →`,
-    note: 'Pago tras confirmación · Seguro con Przelewy24',
+    note: 'Pago online por adelantado: BLIK o tarjeta',
     how: '¿Cómo funciona?',
     steps: [
       { t: 'Elige horario', d: 'Indica fecha, hora y cuántas horas necesitas.' },
@@ -279,7 +284,7 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Crear cuenta y pedir →' : 'Entrar y pedir →',
     loading: 'Un momento...',
     back: '← Volver',
-    proof: ['4.9/5 valoración media','Profesionales verificados','Pago seguro (Przelewy24)'],
+    proof: ['Precio conocido de antemano','Profesionales verificados','Pago seguro (Przelewy24)'],
   },
   fr: {
     tagline: 'Nettoyage à la demande',
@@ -302,7 +307,7 @@ const T = {
     districtLabel: 'Quartier',
     districtPlaceholder: 'Choisir quartier',
     cta: (p: number) => `Réserver pour ${p} zł →`,
-    note: 'Paiement après confirmation · Sécurisé via Przelewy24',
+    note: 'Paiement en ligne à l’avance : BLIK ou carte',
     how: 'Comment ça marche ?',
     steps: [
       { t: 'Choisir un créneau', d: "Indiquez date, heure et nombre d'heures." },
@@ -323,7 +328,7 @@ const T = {
     authCta: (m: string) => m === 'register' ? 'Créer un compte et réserver →' : 'Se connecter et réserver →',
     loading: 'Un instant...',
     back: '← Retour',
-    proof: ['4.9/5 note moyenne','Professionnels vérifiés','Paiement sécurisé (Przelewy24)'],
+    proof: ['Prix connu à l’avance','Professionnels vérifiés','Paiement sécurisé (Przelewy24)'],
   },
 } as const;
 
@@ -339,7 +344,6 @@ export default function LandingPage() {
   const [time, setTime] = useState('');
   const [hours, setHours] = useState(2);
   const [showHints, setShowHints] = useState(false);
-  const [recurring, setRecurring] = useState<'none'|'weekly'|'biweekly'>('none');
   const [sqm, setSqm] = useState(50);
   const [airbnbReqs, setAirbnbReqs] = useState<string[]>([]);
   const [showServiceInfo, setShowServiceInfo] = useState(false);
@@ -360,11 +364,10 @@ export default function LandingPage() {
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [lang, setLang] = useState<'pl'|'en'|'uk'|'ru'|'de'|'es'|'fr'>('pl');
+  const { lang, t: tr } = useLang();
+  const [captchaToken, setCaptchaToken] = useState('');
 
-  const discount = recurring === 'weekly' ? 0.10 : recurring === 'biweekly' ? 0.05 : 0;
-  const price = Math.round(hours * RATE * (1 - discount));
-  const cleanersNeeded = service === 'move' ? (sqm <= 40 ? 1 : sqm <= 80 ? 2 : sqm <= 120 ? 3 : 4) : 1;
+  const price = hours * RATE;
 
   const AIRBNB_REQS = [
     'Zmiana pościeli i poszewek',
@@ -381,20 +384,20 @@ export default function LandingPage() {
     standard: { title: 'Sprzątanie standardowe', desc: 'Odkurzanie, mycie podłóg, czyszczenie łazienki i kuchni, wycieranie kurzu. Idealne do regularnego utrzymania porządku.', time: '2–4h', best: 'Co tydzień lub co 2 tygodnie' },
     deep:     { title: 'Sprzątanie głębokie', desc: 'Wszystko co w standardowym + mycie okien, kafelków, sprzętu AGD wewnątrz, szaf, listew. Dokładny reset mieszkania.', time: '4–8h', best: 'Co kilka miesięcy lub sezonowo' },
     airbnb:   { title: 'Sprzątanie Airbnb', desc: 'Szybki turnaround między gośćmi. Zmiana pościeli, uzupełnienie środków, przygotowanie mieszkania na nowych gości.', time: '1.5–3h', best: 'Po każdym wymeldowaniu' },
-    move:     { title: 'Sprzątanie po przeprowadzce', desc: 'Generalne czyszczenie pustego lub nowego mieszkania. Mycie wszystkich powierzchni, szaf, sprzętów, okien.', time: '4–10h', best: 'Jednorazowo przy przeprowadzce' },
+    move_in_out: { title: 'Sprzątanie po przeprowadzce', desc: 'Generalne czyszczenie pustego lub nowego mieszkania. Mycie wszystkich powierzchni, szaf, sprzętów, okien.', time: '4–10h', best: 'Jednorazowo przy przeprowadzce' },
   };
 
   const services = [
     { id: 'standard', emoji: '🧹', label: 'Standardowe' },
     { id: 'deep',     emoji: '✨', label: 'Głębokie' },
     { id: 'airbnb',   emoji: '🏠', label: 'Airbnb' },
-    { id: 'move',     emoji: '📦', label: 'Przeprowadzka' },
+    { id: 'move_in_out', emoji: '📦', label: 'Przeprowadzka' },
   ];
 
   const timeSlots = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 
   function handleBook() {
-    if (!date || !time || !city) { setError(T[lang].err); return; }
+    if (!date || !time || !city || !district) { setError(T[lang].err); return; }
     setError('');
     setBookStep('auth');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -405,46 +408,62 @@ export default function LandingPage() {
     setLoading(true);
     setError('');
 
-    // Zapisz dane rezerwacji w sessionStorage żeby przekazać po logowaniu
-    sessionStorage.setItem('pending_booking', JSON.stringify({ date, time, hours, service, city, district }));
+    if (TURNSTILE_ENABLED && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); setLoading(false); return; }
+    if (authMode === 'register' && password.length < 8) { setError(tr('error_password_short')); setLoading(false); return; }
 
-    if (authMode === 'register') {
-      const { error: signUpErr } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: name, role: 'client' } },
-      });
-      if (signUpErr) { setError(signUpErr.message); setLoading(false); return; }
-    } else {
-      const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
-      if (signInErr) { setError('Nieprawidłowy e-mail lub hasło.'); setLoading(false); return; }
+    // Zamówienie czeka w przeglądarce, aż klient się zaloguje albo potwierdzi e-mail
+    const extra = service === 'airbnb' && airbnbReqs.length ? `Do zrobienia: ${airbnbReqs.join(', ')}`
+      : service === 'move_in_out' ? `Mieszkanie ok. ${sqm} m²` : '';
+    savePending({ date, time, hours, service, city, district, notes: extra });
+
+    const captcha = captchaToken ? { captchaToken } : {};
+    const { data, error: authErr } = authMode === 'register'
+      ? await supabase.auth.signUp({
+          email: email.trim(), password,
+          options: { data: { full_name: name, role: 'client' }, emailRedirectTo: `${window.location.origin}/auth/callback`, ...captcha },
+        })
+      : await supabase.auth.signInWithPassword({ email: email.trim(), password, options: captcha });
+    setLoading(false);
+
+    if (authErr) {
+      resetTurnstile(); setCaptchaToken('');
+      setError(/captcha/i.test(authErr.message) ? 'Weryfikacja nie powiodła się. Spróbuj ponownie.'
+        : authMode === 'login' ? tr('login_error')
+        : /already registered/i.test(authErr.message) ? tr('error_email_exists') : authErr.message);
+      return;
     }
-
+    // Supabase nie zgłasza błędu dla zajętego adresu, tylko zwraca konto bez tożsamości
+    if (authMode === 'register' && data.user?.identities?.length === 0) { setError(tr('error_email_exists')); setAuthMode('login'); return; }
+    if (!data.session) { setBookStep('done'); return; } // trzeba potwierdzić e-mail
     router.push('/booking/new');
   }
 
   const t = T[lang];
-  const LANGS: { code: 'pl'|'en'|'uk'|'ru'|'de'|'es'|'fr'; label: string; flag: string }[] = [
-    { code: 'pl', label: 'PL', flag: '🇵🇱' },
-    { code: 'en', label: 'EN', flag: '🇬🇧' },
-    { code: 'uk', label: 'UA', flag: '🇺🇦' },
-    { code: 'ru', label: 'RU', flag: '🇷🇺' },
-    { code: 'de', label: 'DE', flag: '🇩🇪' },
-    { code: 'es', label: 'ES', flag: '🇪🇸' },
-    { code: 'fr', label: 'FR', flag: '🇫🇷' },
-  ];
   const LangBar = () => (
     <div className="relative">
       <select
         value={lang}
-        onChange={e => setLang(e.target.value as 'pl'|'en'|'uk'|'ru'|'de'|'es'|'fr')}
+        onChange={e => { setLang(e.target.value as Lang); window.dispatchEvent(new Event('blino_lang_changed')); }}
         className="appearance-none px-3 pr-7 py-1.5 rounded-lg text-xs font-semibold border border-white/25 bg-white/10 text-white cursor-pointer hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/40"
       >
-        {LANGS.map(l => (
+        {LANGUAGES.map(l => (
           <option key={l.code} value={l.code}>{l.flag} {l.label}</option>
         ))}
       </select>
       <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-white/60 text-xs">▾</span>
+    </div>
+  );
+
+  if (bookStep === 'done') return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="card p-8 w-full max-w-md text-center">
+        <div className="text-5xl mb-4">📧</div>
+        <h1 className="text-xl font-bold text-slate-800 mb-2">{tr('check_email_title')}</h1>
+        <p className="text-slate-500 text-sm">{tr('check_email_sub')} <strong>{email}</strong>. {tr('check_email_click')}</p>
+        <p className="mt-4 bg-[#EDF6FF] text-[#13274F] text-sm rounded-xl p-3">{date} · {time} · {hours}h · {price} zł</p>
+        <p className="text-xs text-slate-400 mt-3">Otwórz link w tej samej przeglądarce, a wrócisz prosto do tego zamówienia.</p>
+        <Link href="/login" className="btn-primary inline-block w-auto px-8 mt-6">{tr('go_to_login')}</Link>
+      </div>
     </div>
   );
 
@@ -466,7 +485,7 @@ export default function LandingPage() {
               <span>{date} o {time} · {hours}h · {t.services[services.findIndex(sv=>sv.id===service)]}</span>
               <span className="font-bold text-[#0E9E7A]">{price} zł</span>
             </div>
-            <div className="text-slate-500 mt-1">{city}</div>
+            <div className="text-slate-500 mt-1">{[city, district].filter(Boolean).join(', ')}</div>
           </div>
 
           <div className="text-center mb-6">
@@ -480,13 +499,13 @@ export default function LandingPage() {
                 onClick={() => setAuthMode('register')}
                 className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors ${authMode==='register' ? 'bg-[#0E9E7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
-                Nowe konto
+                {t.newAccount}
               </button>
               <button
                 onClick={() => setAuthMode('login')}
                 className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors ${authMode==='login' ? 'bg-[#0E9E7A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
-                Mam już konto
+                {t.haveAccount}
               </button>
             </div>
 
@@ -515,10 +534,11 @@ export default function LandingPage() {
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">{t.passLabel}</label>
                 <input
                   type="password" value={password} onChange={e => setPassword(e.target.value)}
-                  placeholder="••••••••" required minLength={6} className="input-field"
+                  placeholder="••••••••" required minLength={authMode === 'register' ? 8 : undefined} className="input-field"
                   autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
                 />
               </div>
+              <Turnstile onToken={setCaptchaToken} />
               <button type="submit" disabled={loading} className="btn-primary mt-2">
                 {loading ? t.loading : t.authCta(authMode)}
               </button>
@@ -572,10 +592,10 @@ export default function LandingPage() {
               <div className="relative group">
                 <div className="inline-flex items-center gap-1.5 bg-[#EDF6FF] text-[#13274F] text-xs font-semibold px-3 py-1.5 rounded-full cursor-pointer">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  Zweryfikowani i ubezpieczeni
+                  Zweryfikowany zespół
                 </div>
                 <div className="absolute bottom-full left-0 mb-2 w-56 bg-[#13274F] text-white text-xs rounded-xl px-3 py-2.5 shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10 leading-relaxed">
-                  Każda sprzątaczka przechodzi weryfikację tożsamości i jest objęta ubezpieczeniem OC. Twoje mieszkanie jest bezpieczne.
+                  Każdą osobę sprawdzamy i zatwierdzamy, zanim dostanie pierwsze zlecenie.
                   <div className="absolute top-full left-4 border-4 border-transparent border-t-[#13274F]" />
                 </div>
               </div>
@@ -585,7 +605,7 @@ export default function LandingPage() {
                   Gwarancja satysfakcji
                 </div>
                 <div className="absolute bottom-full left-0 mb-2 w-56 bg-[#13274F] text-white text-xs rounded-xl px-3 py-2.5 shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-10 leading-relaxed">
-                  Jeśli coś pójdzie nie tak, wrócimy i poprawimy za darmo. Bez pytań, bez stresu.
+                  Jeśli coś pójdzie nie tak, zgłoś to w aplikacji. Gdy zawiniliśmy, posprzątamy jeszcze raz za darmo.
                   <div className="absolute top-full left-4 border-4 border-transparent border-t-[#13274F]" />
                 </div>
               </div>
@@ -694,7 +714,7 @@ export default function LandingPage() {
             )}
 
             {/* Move-out size slider */}
-            {service === 'move' && (
+            {service === 'move_in_out' && (
               <div className="mb-5 bg-[#EDF6FF] rounded-xl border border-[#0E9E7A]/20 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <div className="text-sm font-semibold text-[#13274F] flex items-center gap-2">
@@ -710,11 +730,6 @@ export default function LandingPage() {
                 />
                 <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
                   <span>20 m²</span><span>100 m²</span><span>200 m²</span>
-                </div>
-                <div className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold ${cleanersNeeded === 1 ? 'bg-white text-slate-700' : 'bg-white text-[#13274F]'}`}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E9E7A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  {cleanersNeeded === 1 ? '1 sprzątaczka wystarczy' : `Rekomendujemy ${cleanersNeeded} sprzątaczki`}
-                  <span className="ml-auto text-xs text-slate-400 font-normal">{sqm <= 40 ? 'do 40 m²' : sqm <= 80 ? '41–80 m²' : sqm <= 120 ? '81–120 m²' : 'powyżej 120 m²'}</span>
                 </div>
               </div>
             )}
@@ -792,25 +807,6 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Cykliczność */}
-            <div className="mb-5">
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 hover:border-[#0E9E7A] transition-colors cursor-pointer" onClick={() => setRecurring(v => v === 'none' ? 'biweekly' : 'none')}>
-                <div>
-                  <div className="text-sm font-medium text-slate-700">Sprzątanie cykliczne</div>
-                  <div className="text-xs text-slate-400">Co tydzień −10% · Co 2 tygodnie −5%</div>
-                </div>
-                <div className={`w-10 h-5 rounded-full transition-colors relative ${recurring !== 'none' ? 'bg-[#0E9E7A]' : 'bg-slate-200'}`}>
-                  <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${recurring !== 'none' ? 'left-5' : 'left-0.5'}`} />
-                </div>
-              </div>
-              {recurring !== 'none' && (
-                <div className="flex gap-2 mt-2">
-                  <button type="button" onClick={() => setRecurring('weekly')} className={`flex-1 py-1.5 rounded-xl text-xs font-semibold border transition-all ${recurring === 'weekly' ? 'border-[#0E9E7A] bg-[#EDF6FF] text-[#13274F]' : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>Co tydzień (−10%)</button>
-                  <button type="button" onClick={() => setRecurring('biweekly')} className={`flex-1 py-1.5 rounded-xl text-xs font-semibold border transition-all ${recurring === 'biweekly' ? 'border-[#0E9E7A] bg-[#EDF6FF] text-[#13274F]' : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>Co 2 tygodnie (−5%)</button>
-                </div>
-              )}
-            </div>
-
             {/* Miasto + dzielnica */}
             <div className="mb-6 flex gap-3">
               <div className="flex-1">
@@ -882,10 +878,11 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-400">
           <BlinoLogo size="sm" />
           <div className="flex items-center gap-6">
+            <Link href="/praca" className="hover:text-slate-600 transition-colors">Praca</Link>
             <Link href="/regulamin" className="hover:text-slate-600 transition-colors">Regulamin</Link>
             <Link href="/polityka-prywatnosci" className="hover:text-slate-600 transition-colors">Polityka prywatności</Link>
           </div>
-          <span>© 2024 blino</span>
+          <span>© {new Date().getFullYear()} Blino</span>
         </div>
       </footer>
     </main>

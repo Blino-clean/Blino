@@ -8,15 +8,12 @@ export const dynamic = 'force-dynamic';
  * Returns: { paymentUrl: string, token: string }
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { createSupabaseServer } from '../../../../lib/supabase-server';
+import { adminDb } from '../../../../lib/server';
 
 export async function POST(req: NextRequest) {
-  const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
-  const { bookingId } = await req.json();
+  const supabaseAdmin = adminDb();
+  const { bookingId } = await req.json().catch(() => ({}));
   if (!bookingId) return NextResponse.json({ error: 'Missing bookingId' }, { status: 400 });
 
   // Tylko zalogowany: właściciel zlecenia albo administrator

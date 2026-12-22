@@ -21,7 +21,7 @@ export default function ResetPasswordPage() {
   );
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(() => {
       setVerifying(false);
     });
   }, []);

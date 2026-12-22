@@ -1,73 +1,35 @@
+export const dynamic = 'force-dynamic';
+/** POST /api/email/completed  { bookingId } — mail do klienta po sprzątaniu. Woła sprzątaczka z tego zlecenia (lub admin). */
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { createServerClient } from '@supabase/ssr';
-import { createClient } from '@supabase/supabase-js';
-
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const FROM_EMAIL = 'blino <powiadomienia@blino.pl>';
+import { createSupabaseServer } from '../../../../lib/supabase-server';
+import { adminDb } from '../../../../lib/server';
+import { sendEmail } from '../../../../lib/email';
+import { serviceLabel } from '../../../../lib/services';
 
 export async function POST(req: NextRequest) {
-  const { booking_id } = await req.json();
-  if (!booking_id) return NextResponse.json({ error: 'No booking_id' }, { status: 400 });
-  if (!RESEND_API_KEY) return NextResponse.json({ error: 'No API key' }, { status: 500 });
-
-  const cookieStore = cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } }
-  );
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await createSupabaseServer().auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const admin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+  const { bookingId } = await req.json().catch(() => ({}));
+  if (!bookingId) return NextResponse.json({ error: 'Missing bookingId' }, { status: 400 });
 
-  const { data: booking } = await admin
-    .from('bookings')
-    .select('id, client_id, scheduled_date, scheduled_time, address_snapshot, service_type')
-    .eq('id', booking_id)
-    .single();
+  const db = adminDb();
+  const { data: b } = await db.from('bookings')
+    .select('client_id, cleaner_id, status, service_type, scheduled_date, address_snapshot').eq('id', bookingId).maybeSingle();
+  if (!b) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (b.cleaner_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  if (b.status !== 'completed') return NextResponse.json({ error: `Status: ${b.status}` }, { status: 409 });
 
-  if (!booking) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const { data } = await db.auth.admin.getUserById(b.client_id);
+  if (!data?.user?.email) return NextResponse.json({ error: 'No email' }, { status: 404 });
 
-  const { data: { user: clientUser } } = await admin.auth.admin.getUserById(booking.client_id);
-  const email = clientUser?.email;
-  const name = clientUser?.user_metadata?.full_name?.split(' ')[0] ?? 'Kliencie';
-  if (!email) return NextResponse.json({ error: 'No email' }, { status: 404 });
-
-  const addr = booking.address_snapshot
-    ? `${booking.address_snapshot.street}, ${booking.address_snapshot.city}`
-    : '';
-  const serviceLabels: Record<string, string> = {
-    standard: 'Standardowe', deep: 'Głębokie',
-    airbnb: 'Airbnb', move_in_out: 'Po przeprowadzce',
-  };
-  const serviceLabel = serviceLabels[booking.service_type] ?? booking.service_type;
-
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
-      <h2 style="color:#16a34a">✅ Sprzątanie ukończone!</h2>
-      <p>Cześć <strong>${name}</strong>,</p>
-      <p>Twoje sprzątanie zostało ukończone. Mamy nadzieję, że wszystko wyszło perfekcyjnie!</p>
-      <table style="width:100%;border-collapse:collapse;margin:20px 0">
-        <tr><td style="padding:8px;color:#64748b">🧹 Usługa:</td><td style="padding:8px"><strong>${serviceLabel}</strong></td></tr>
-        <tr><td style="padding:8px;color:#64748b">📅 Data:</td><td style="padding:8px"><strong>${booking.scheduled_date}</strong></td></tr>
-        <tr><td style="padding:8px;color:#64748b">📍 Adres:</td><td style="padding:8px"><strong>${addr}</strong></td></tr>
-      </table>
-      <p style="color:#64748b;font-size:14px">Jak nam poszło? Zostaw opinię w aplikacji — to bardzo nam pomaga! ⭐</p>
-      <a href="https://blino.pl/dashboard" style="display:inline-block;background:#2563eb;color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:12px 0">Oceń sprzątanie →</a>
-      <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
-      <p style="color:#94a3b8;font-size:12px">blino — czysto, szybko, pewnie | <a href="https://blino.pl">blino.pl</a></p>
-    </div>`;
-
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: FROM_EMAIL, to: email, subject: '✅ Sprzątanie ukończone – blino', html }),
+  const ok = await sendEmail(data.user.email, {
+    subject: 'Sprzątanie zakończone', title: '✅ Sprzątanie zakończone',
+    name: data.user.user_metadata?.full_name?.split(' ')[0],
+    text: 'Mamy nadzieję, że wszystko jest tak, jak trzeba. Oceń proszę sprzątanie, to dla nas ważne.',
+    rows: [['Usługa', serviceLabel(b.service_type)], ['Data', b.scheduled_date],
+      ['Adres', [b.address_snapshot?.street, b.address_snapshot?.city].filter(Boolean).join(', ')]],
+    button: { href: 'https://blino.pl/dashboard', label: 'Oceń sprzątanie' },
   });
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok }, { status: ok ? 200 : 502 });
 }

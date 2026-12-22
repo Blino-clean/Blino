@@ -1,5 +1,3 @@
-'use server';
-
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -16,13 +14,6 @@ export default async function PackagesPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  // Pobierz definicje pakietów
-  const { data: packages } = await supabase
-    .from('package_definitions')
-    .select('*')
-    .eq('is_active', true)
-    .order('sort_order');
-
   // Pobierz aktywne pakiety klienta
   const { data: myPackages } = await supabase
     .from('v_client_package_summary')
@@ -31,10 +22,6 @@ export default async function PackagesPage() {
     .order('purchased_at', { ascending: false });
 
   return (
-    <PackagesClient
-      userId={user.id}
-      packageDefs={packages ?? []}
-      myPackages={myPackages ?? []}
-    />
+    <PackagesClient myPackages={myPackages ?? []} />
   );
 }

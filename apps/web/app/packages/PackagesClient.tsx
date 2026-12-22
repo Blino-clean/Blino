@@ -4,17 +4,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@supabase/ssr';
 import { useLang } from '../../lib/useLang';
+import { LOCALES } from '../../lib/i18n';
 import { LangSwitcher } from '../../components/LangSwitcher';
 import { useSettings } from '../../lib/useSettings';
-
-interface PackageDef {
-  id: string;
-  name: string;
-  cleanings: number;
-  total_price: number;
-  price_each: number;
-  saving: number;
-}
 
 interface MyPackage {
   package_id: string;
@@ -31,19 +23,13 @@ interface MyPackage {
 }
 
 interface Props {
-  userId: string;
-  packageDefs: PackageDef[];
   myPackages: MyPackage[];
 }
 
-const TEST_MODE = true;
-
-export default function PackagesClient({ userId, packageDefs, myPackages }: Props) {
+export default function PackagesClient({ myPackages }: Props) {
   const { t, lang } = useLang();
   const router = useRouter();
 
-  const pkgName = (cleanings: number) =>
-    t('pkg_name').replace('{n}', String(cleanings));
   const [buying, setBuying] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -55,7 +41,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
 
-  const { rate, disc5, disc10, disc20 } = useSettings();
+  const { rate, disc5, disc10, disc20, testPayments } = useSettings();
   const [count, setCount] = useState(10);
   const [hours, setHours] = useState(2);
   const discount = count >= 20 ? disc20 : count >= 10 ? disc10 : count >= 5 ? disc5 : 0;
@@ -90,10 +76,6 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
 
   const activePackages = localPackages.filter(p => p.status === 'active');
   const totalRemaining = activePackages.reduce((sum, p) => sum + p.remaining, 0);
-  const localeMap: Record<string, string> = {
-    pl: 'pl-PL', en: 'en-GB', uk: 'uk-UA', ru: 'ru-RU',
-    de: 'de-DE', es: 'es-ES', fr: 'fr-FR',
-  };
 
   return (
     <div className="min-h-screen bg-gray-50 pb-16">
@@ -108,7 +90,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
 
       <div className="max-w-lg mx-auto px-4 pt-5 space-y-5">
 
-        {TEST_MODE && (
+        {testPayments && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2">
             <span className="text-lg">🧪</span>
             <div>
@@ -194,9 +176,9 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
                 </div>
               </div>
             ) : (
-              <button onClick={() => setConfirming(true)} disabled={buying === 'custom'}
+              <button onClick={() => setConfirming(true)} disabled={buying === 'custom' || !testPayments}
                 className="w-full py-3 rounded-xl font-semibold text-sm bg-[#0E9E7A] text-white hover:bg-[#0c8a6a] active:scale-95 disabled:opacity-50">
-                {TEST_MODE ? `${t('activate_test')} — ${total.toFixed(2)} zł` : `${t('buy_package')} — ${total.toFixed(2)} zł`}
+                {testPayments ? `${t('activate_test')} — ${total.toFixed(2)} zł` : 'Zakup pakietów już wkrótce'}
               </button>
             )}
           </div>
@@ -211,7 +193,7 @@ export default function PackagesClient({ userId, packageDefs, myPackages }: Prop
                   <div>
                     <p className="text-sm font-medium text-gray-900">{pkg.total_cleanings} × {pkg.hours_per_cleaning ?? 3} h</p>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {new Date(pkg.purchased_at).toLocaleDateString(localeMap[lang] ?? 'pl-PL')} · {pkg.price_each} {t('pkg_per_cleaning')}
+                      {new Date(pkg.purchased_at).toLocaleDateString(LOCALES[lang] ?? 'pl-PL')} · {pkg.price_each} {t('pkg_per_cleaning')}
                     </p>
                   </div>
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${

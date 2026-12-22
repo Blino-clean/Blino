@@ -8,21 +8,18 @@ export const dynamic = 'force-dynamic';
  *  - unknown  → nie udało się ustalić (nie blokujemy klienta)
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { createSupabaseServer } from '../../../../lib/supabase-server';
+import { rateLimit } from '../../../../lib/ratelimit';
 
 const norm = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l')
     .replace(/^dzielnica\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const cookieStore = cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll() } }
-  );
-  const { data: { user } } = await supabase.auth.getUser();
+  const limited = await rateLimit(req, 'address', 20);
+  if (limited) return limited;
+
+  const { data: { user } } = await createSupabaseServer().auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   let street = '', city = '', district = '';

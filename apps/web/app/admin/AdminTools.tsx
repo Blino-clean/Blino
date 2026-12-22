@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
+import { SERVICE_LABELS } from '../../lib/services';
 
 const fmtZl = (n: number | null | undefined) => (Number(n || 0)).toFixed(2).replace('.', ',') + ' zł';
 const fmtDay = (d: string) => new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -483,6 +484,7 @@ export function SettingsTab({ supabase, isOwner }: { supabase: any; isOwner: boo
 const ACTION_LABEL: Record<string, string> = {
   user_deleted: 'Usunięto konto', role_changed: 'Zmieniono rolę', setting_changed: 'Zmieniono ustawienie',
   refund_done: 'Wykonano zwrot', cleaner_approved: 'Zatwierdzono sprzątaczkę', cleaner_rejected: 'Odrzucono sprzątaczkę',
+  package_granted: 'Przyznano pakiet', booking_cancelled: 'Anulowano zlecenie (firma)', booking_no_show: 'Klient nieobecny (opłata 100%)',
   package_deleted: 'Usunięto pakiet', payout_done: 'Oznaczono wypłatę', leave_approved: 'Zatwierdzono urlop', leave_rejected: 'Odrzucono urlop', complaint_new: 'Reklamacja: otwarta ponownie', complaint_in_progress: 'Reklamacja: w trakcie', complaint_closed: 'Reklamacja: zamknięta',
 };
 
@@ -498,8 +500,9 @@ function auditLines(l: any): string[] {
   }
   if (d.email && !d.target_email) out.push(`Konto: ${d.email}${d.role ? ` (${ROLE_PL[d.role] || d.role})` : ''}`);
   if (d.from && d.to) out.push(`Rola: ${ROLE_PL[d.from] || d.from} → ${ROLE_PL[d.to] || d.to}`);
-  if (d.booking_date) out.push(`Zlecenie: ${d.booking_date} ${String(d.booking_time || '').slice(0, 5)} · ${SERVICE[d.booking_service] || d.booking_service || ''} · klient: ${d.booking_client || '—'}`);
-  if (d.package) out.push(`Pakiet: ${d.package} · wykorzystano ${d.used}/${d.total}`);
+  if (d.booking_date) out.push(`Zlecenie: ${d.booking_date} ${String(d.booking_time || '').slice(0, 5)} · ${SERVICE_LABELS[d.booking_service] || d.booking_service || ''} · klient: ${d.booking_client || '—'}`);
+  if (d.package) out.push(`Pakiet: ${d.package}${d.total != null ? ` · wykorzystano ${d.used}/${d.total}` : ''}`);
+  if (d.fee != null) out.push(`Opłata: ${d.fee} zł · zwrot: ${d.refund} zł`);
   if (d.payout_amount != null) out.push(`Wypłata: ${d.payout_amount} zł · zleceń: ${d.payout_jobs}`);
   if (d.leave_from) out.push(`Urlop: ${d.leave_from} – ${d.leave_to}${d.leave_reason ? ` · ${d.leave_reason}` : ''}`);
   if (d.amount != null) out.push(`Kwota zwrotu: ${d.amount} zł`);
@@ -542,7 +545,6 @@ function csvCell(v: any) {
   const s = String(v ?? '');
   return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
-const SERVICE: Record<string, string> = { standard: 'Standardowe', deep: 'Głębokie', airbnb: 'Airbnb', move_in_out: 'Przeprowadzka' };
 const STATUS: Record<string, string> = { completed: 'Ukończone', cancelled: 'Anulowane', paid: 'Opłacone', confirmed: 'Potwierdzone', assigned: 'Przypisane', in_progress: 'W trakcie', pending_payment: 'Oczekuje płatności', refunded: 'Zwrócone' };
 
 export function ExportCsv({ supabase }: { supabase: any }) {
@@ -569,7 +571,7 @@ export function ExportCsv({ supabase }: { supabase: any }) {
         const done = b.status === 'completed';
         const revenue = done ? Number(b.total_price || 0) : Number(b.cancel_fee || 0);
         const payout = Number(b.cleaner_price || 0);
-        return [b.scheduled_date, String(b.scheduled_time).slice(0, 5), SERVICE[b.service_type] || b.service_type, STATUS[b.status] || b.status,
+        return [b.scheduled_date, String(b.scheduled_time).slice(0, 5), SERVICE_LABELS[b.service_type] || b.service_type, STATUS[b.status] || b.status,
           one<any>(b.client)?.full_name, one<any>(b.cleaner)?.full_name,
           num(revenue), num(payout), num(revenue - payout), num(b.cancel_fee), num(b.refund_amount)].map(csvCell).join(';');
       });

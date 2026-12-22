@@ -19,8 +19,6 @@ type Address = {
   is_default: boolean;
 };
 
-
-
 const EMPTY_FORM = { label: '', street: '', city: '', district: '', floor: '', access_notes: '' };
 
 export default function AddressesPage() {
@@ -34,7 +32,6 @@ export default function AddressesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  
   const availableDistricts = form.city ? getDistrictsByCity(form.city) : [];
 
   async function load(uid: string) {

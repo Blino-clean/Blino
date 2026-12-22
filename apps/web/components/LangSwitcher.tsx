@@ -13,8 +13,6 @@ export function LangSwitcher() {
     window.dispatchEvent(new Event('blino_lang_changed'));
   }
 
-  const current = LANGUAGES.find(l => l.code === lang);
-
   return (
     <div style={{ position: 'relative', display: 'inline-block' }}>
       <select

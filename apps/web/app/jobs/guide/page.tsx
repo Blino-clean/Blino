@@ -1,47 +1,12 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getUser } from '../../../lib/supabase-server';
+import { CHECKLISTS, serviceTitle } from '../../../lib/services';
 
-// Standardy dla sprzątaczek. Zakres usług jest zgodny z checklistami w panelu zleceń (JobsClient).
+// Standardy dla sprzątaczek. Zakres usług jest ten sam co lista kontrolna przy zleceniu (lib/services.ts).
 // WERSJA ROBOCZA: do zatwierdzenia przez właściciela przed startem.
 
-const SECTIONS: { title: string; emoji: string; items: string[] }[] = [
-  {
-    emoji: '🧹',
-    title: 'Standardowe',
-    items: [
-      'Odkurzanie wszystkich pokoi',
-      'Mycie podłóg',
-      'Czyszczenie łazienki',
-      'Czyszczenie kuchni i zlewu',
-      'Wycieranie kurzu z mebli',
-      'Mycie luster',
-      'Wyniesienie śmieci',
-    ],
-  },
-  {
-    emoji: '✨',
-    title: 'Głębokie (wszystko ze standardowego, a do tego)',
-    items: [
-      'Czyszczenie w środku szafek kuchennych',
-      'Mycie piekarnika i lodówki w środku',
-      'Mycie okien od wewnątrz',
-      'Czyszczenie listew i grzejników',
-      'Czyszczenie futryn i włączników',
-    ],
-  },
-  {
-    emoji: '🏠',
-    title: 'Airbnb (między gośćmi)',
-    items: [
-      'Zmiana pościeli i ręczników',
-      'Uzupełnienie środków czystości i papieru',
-      'Sprawdzenie braków i uszkodzeń (zgłoś w aplikacji)',
-      'Odkurzanie, mycie podłóg i łazienki',
-      'Zdjęcie wysprzątanego mieszkania',
-    ],
-  },
-];
+const SECTIONS = ['standard', 'deep', 'airbnb', 'move_in_out'].map(id => ({ title: serviceTitle(id), items: CHECKLISTS[id] }));
 
 const RULES = [
   'Bądź na miejscu punktualnie. Gdy jesteś opóźniona, daj znać klientowi i nam jak najszybciej.',
@@ -62,7 +27,7 @@ export default async function GuidePage() {
       <header className="bg-[#13274F] text-white">
         <div className="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
           <h1 className="font-bold">Standardy blino</h1>
-          <Link href="/jobs" className="text-sm text-white/70 hover:text-white">← Wróć</Link>
+          <Link href="/cleaner" className="text-sm text-white/70 hover:text-white">← Wróć</Link>
         </div>
       </header>
 
@@ -73,7 +38,7 @@ export default async function GuidePage() {
 
         {SECTIONS.map(s => (
           <section key={s.title} className="card p-4">
-            <h2 className="font-bold text-slate-800 mb-3">{s.emoji} {s.title}</h2>
+            <h2 className="font-bold text-slate-800 mb-3">{s.title}</h2>
             <ul className="space-y-1.5">
               {s.items.map(item => (
                 <li key={item} className="text-sm text-slate-600 flex gap-2">

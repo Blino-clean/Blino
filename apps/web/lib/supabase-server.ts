@@ -15,20 +15,6 @@ export function createSupabaseServer() {
   );
 }
 
-export function createSupabaseAdmin() {
-  const cookieStore = cookies();
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: () => {},
-      },
-    }
-  );
-}
-
 // Pobierz aktualnie zalogowanego usera + profil
 export async function getUser() {
   const supabase = createSupabaseServer();

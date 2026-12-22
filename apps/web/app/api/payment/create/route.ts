@@ -10,28 +10,21 @@ export const dynamic = 'force-dynamic';
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { createSupabaseServer } from '../../../../lib/supabase-server';
+import { adminDb } from '../../../../lib/server';
+import { serviceLabel } from '../../../../lib/services';
 import { p24Register } from '../../../../lib/przelewy24';
-import { paymentRatelimit, getIp, tooManyRequests } from '../../../../lib/ratelimit';
+import { rateLimit } from '../../../../lib/ratelimit';
 
 export async function POST(req: NextRequest) {
-  // Rate limit: 5 requests per minute per IP
-  const { success } = await paymentRatelimit.limit(getIp(req));
-  if (!success) return tooManyRequests();
+  const limited = await rateLimit(req, 'payment', 5);
+  if (limited) return limited;
 
-  const cookieStore = cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll() } }
-  );
-
-  // Auth
+  const supabase = createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { bookingId } = await req.json();
+  const { bookingId } = await req.json().catch(() => ({}));
   if (!bookingId) return NextResponse.json({ error: 'Missing bookingId' }, { status: 400 });
 
   // Fetch booking — must belong to this user and be pending payment
@@ -50,15 +43,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Booking already has status: ${booking.status}` }, { status: 400 });
   }
 
-  // Service label for description
-  const serviceLabels: Record<string, string> = {
-    standard:    'sprzątanie standardowe',
-    deep:        'sprzątanie głębokie',
-    airbnb:      'sprzątanie Airbnb',
-    move_in_out: 'sprzątanie przeprowadzkowe',
-  };
-  const serviceLabel = serviceLabels[booking.service_type] ?? booking.service_type;
-  const description  = `Blino — ${serviceLabel} ${booking.duration_hours}h`;
+  const description = `Blino, sprzątanie: ${serviceLabel(booking.service_type)}, ${booking.duration_hours} h`;
 
   // Amount in grosze
   const amountGrosze = Math.round(booking.total_price * 100);
@@ -73,12 +58,12 @@ export async function POST(req: NextRequest) {
   });
 
   if (!result.ok) {
-    console.error('[P24] register failed:', 'Payment registration failed');
+    console.error('[P24] register failed:', result.error);
     return NextResponse.json({ error: 'Payment provider error' }, { status: 502 });
   }
 
-  // Save token on booking so we can reference it later
-  await supabase
+  // Zapis przez serwer: klient nie ma prawa zmieniać zlecenia bezpośrednio
+  await adminDb()
     .from('bookings')
     .update({ p24_token: result.token })
     .eq('id', bookingId);

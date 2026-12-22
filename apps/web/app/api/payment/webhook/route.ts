@@ -12,15 +12,11 @@ export const dynamic = 'force-dynamic';
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { adminDb, triggerAssign } from '../../../../lib/server';
 import { p24ValidateWebhookSign, p24Verify } from '../../../../lib/przelewy24';
 
 export async function POST(req: NextRequest) {
-  // Use service-role key so we can write to Supabase bypassing RLS
-  const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+  const db = adminDb();
   let payload: any;
 
   try {
@@ -32,12 +28,12 @@ export async function POST(req: NextRequest) {
   // 1. Validate signature
   const signOk = p24ValidateWebhookSign(payload);
   if (!signOk) {
-    console.error('[P24 webhook] invalid signature', payload);
+    console.error('[P24 webhook] invalid signature', payload?.sessionId);
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
   }
 
   const {
-    sessionId,   // = bookingId
+    sessionId,   // id zlecenia + znacznik próby
     orderId,     // P24 order ID
     amount,      // in grosze
   } = payload;
@@ -46,72 +42,43 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
   }
 
-  // 2. Fetch booking
-  const { data: booking, error: bookingErr } = await supabaseAdmin
-    .from('bookings')
-    .select('id, total_price, status')
-    .eq('id', sessionId)
-    .single();
+  const bookingId = String(sessionId).slice(0, 36);
 
-  if (bookingErr || !booking) {
-    console.error('[P24 webhook] booking not found', sessionId);
-    // Still return 200 so P24 doesn't keep retrying an invalid booking
-    return NextResponse.json({ ok: true });
+  // 2. Zlecenie
+  const { data: booking } = await db.from('bookings').select('id, total_price, status').eq('id', bookingId).maybeSingle();
+  if (!booking) {
+    console.error('[P24 webhook] brak zlecenia', sessionId);
+    return NextResponse.json({ ok: true }); // 200, żeby P24 nie ponawiało bez końca
   }
+  if (!['pending_payment', 'cancelled'].includes(booking.status)) return NextResponse.json({ ok: true }); // powtórzone powiadomienie
 
-  if (booking.status !== 'pending_payment') {
-    // Already processed (P24 sometimes sends duplicate webhooks)
-    return NextResponse.json({ ok: true });
-  }
-
-  // 3. Verify amount matches what we expect
-  const expectedGrosze = Math.round(booking.total_price * 100);
-  if (amount !== expectedGrosze) {
-    console.error(`[P24 webhook] amount mismatch: expected ${expectedGrosze}, got ${amount}`);
+  // 3. Kwota (dla zlecenia, które zdążyło wygasnąć, i tak trzeba potwierdzić wpłatę, żeby ją zwrócić)
+  const expected = Math.round(Number(booking.total_price) * 100);
+  if (booking.status === 'pending_payment' && amount !== expected) {
+    console.error(`[P24 webhook] zła kwota: oczekiwano ${expected}, jest ${amount}`);
     return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
   }
 
-  // 4. Verify with P24 API
-  const verifyResult = await p24Verify({ sessionId, orderId, amount });
-  if (!verifyResult.ok) {
-    console.error('[P24 webhook] verify failed:', 'Verification failed');
+  // 4. Potwierdzenie w P24
+  const verified = await p24Verify({ sessionId, orderId, amount });
+  if (!verified.ok) {
+    console.error('[P24 webhook] verify:', verified.error);
     return NextResponse.json({ error: 'Verification failed' }, { status: 502 });
   }
 
-  // 5. Mark booking as paid
-  const { error: updateErr } = await supabaseAdmin
-    .from('bookings')
-    .update({
-      status:        'paid',
-      p24_order_id:  orderId,
-      paid_at:       new Date().toISOString(),
-    })
-    .eq('id', sessionId);
-
-  if (updateErr) {
-    console.error('[P24 webhook] DB update failed:', updateErr);
+  // 5. Zapis: opłacone albo (gdy zlecenie jest już anulowane) zwrot do wykonania w panelu admina
+  const paid = { p24_order_id: orderId, paid_at: new Date().toISOString() };
+  const { error } = booking.status === 'cancelled'
+    ? await db.from('bookings').update({ ...paid, refund_amount: amount / 100, refund_status: 'pending' }).eq('id', bookingId)
+    : await db.from('bookings').update({ ...paid, status: 'paid' }).eq('id', bookingId).eq('status', 'pending_payment');
+  if (error) {
+    console.error('[P24 webhook] zapis:', error);
     return NextResponse.json({ error: 'DB error' }, { status: 500 });
   }
+  if (booking.status === 'cancelled') return NextResponse.json({ ok: true });
 
-  console.log(`[P24 webhook] booking ${sessionId} marked as paid (P24 order ${orderId})`);
-
-  // 6. Trigger cleaner assignment Edge Function (non-blocking)
-  //    The Edge Function listens for bookings with status = 'paid' and assigns a cleaner.
-  //    We call it explicitly here so assignment is immediate, not on a cron.
-  try {
-    const fnUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`;
-    await fetch(fnUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type':  'application/json',
-        Authorization:   `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-      },
-      body: JSON.stringify({ bookingId: sessionId }),
-    });
-  } catch (err) {
-    // Non-fatal — assignment can be retried by admin or a cron
-    console.warn('[P24 webhook] assign-cleaner call failed:', err);
-  }
+  // 6. Szukanie sprzątaczki (gdy się nie uda, ponowi cron)
+  await triggerAssign(bookingId);
 
   return NextResponse.json({ ok: true });
 }

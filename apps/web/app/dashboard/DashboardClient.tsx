@@ -6,6 +6,8 @@ import { BlinoLogo } from '../../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSupabaseClient } from '../../lib/supabase-client';
+import { LOCALES } from '../../lib/i18n';
+import { readPending } from '../../lib/pendingBooking';
 
 function ReviewModal({ booking, onClose, onDone }: {
   booking: Booking;
@@ -27,7 +29,7 @@ function ReviewModal({ booking, onClose, onDone }: {
     const { error: err } = await supabase.from('reviews').insert({
       booking_id: booking.id,
       client_id: userData.user?.id,
-      cleaner_id: (booking.cleaner as any)?.id ?? null,
+      cleaner_id: booking.cleaner_id,
       score,
       comment: comment.trim() || null,
     });
@@ -106,7 +108,8 @@ type Booking = {
   status: string;
   address_snapshot: Record<string, string>;
   created_at: string;
-  cleaner?: { full_name: string; phone: string } | null;
+  cleaner_id: string | null;
+  cleaner?: { full_name: string } | null;
 };
 
 type Address = {
@@ -150,35 +153,34 @@ function getStatusConfig(status: string, t: (k: string) => string): { label: str
 }
 
 function formatDate(dateStr: string, lang: string = 'pl') {
-  const localeMap: Record<string, string> = {
-    pl: 'pl-PL', en: 'en-GB', uk: 'uk-UA', ru: 'ru-RU',
-    de: 'de-DE', es: 'es-ES', fr: 'fr-FR',
-  };
-  return new Date(dateStr).toLocaleDateString(localeMap[lang] ?? 'pl-PL', {
+  return new Date(dateStr).toLocaleDateString(LOCALES[lang] ?? 'pl-PL', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 }
 
 export default function DashboardClient({
-  profile, bookings, addresses, packageCleaningsLeft = 0,
+  profile, bookings, addresses, reviewedIds,
 }: {
   profile: Profile | null;
   bookings: Booking[];
   addresses: Address[];
-  packageCleaningsLeft?: number;
+  reviewedIds: string[];
 }) {
   const router = useRouter();
   const supabase = getSupabaseClient();
   const [tab, setTab] = useState<'upcoming' | 'packages' | 'history'>('upcoming');
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewBooking, setReviewBooking] = useState<Booking | null>(null);
-  const [reviewed, setReviewed] = useState<Set<string>>(new Set());
+  const [reviewed, setReviewed] = useState<Set<string>>(new Set(reviewedIds));
   const [cancelledIds, setCancelledIds] = useState<Set<string>>(new Set());
-  const { lang, t } = useLang();
+  const { t } = useLang();
+
+  // Zamówienie zaczęte na stronie głównej przed założeniem konta: wracamy do niego
+  useEffect(() => { if (readPending()) router.replace('/booking/new'); }, [router]);
 
   const upcoming = bookings.filter(b =>
     ['pending_payment', 'paid', 'assigned', 'confirmed', 'in_progress'].includes(b.status) && !cancelledIds.has(b.id)
-  );
+  ).reverse(); // najbliższe na górze
   const history = bookings.filter(b =>
     ['completed', 'cancelled', 'refunded'].includes(b.status)
   );
@@ -245,25 +247,6 @@ export default function DashboardClient({
             </Link>
           </div>
         </div>
-
-        {/* Package badge — pokazuje się gdy klient ma aktywny pakiet */}
-        {packageCleaningsLeft > 0 && (
-          <Link href="/packages" className="block">
-            <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center justify-between hover:border-green-400 transition-colors">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-xl">🌿</div>
-                <div>
-                  <p className="text-sm font-semibold text-green-800">{t('packages')}</p>
-                  <p className="text-xs text-green-600">{t('prepaid_cleanings')}</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-green-700">{packageCleaningsLeft}</p>
-                <p className="text-xs text-green-600">{t('cleanings_left')}</p>
-              </div>
-            </div>
-          </Link>
-        )}
 
         {/* Quick stats */}
         {bookings.length > 0 && (
@@ -357,7 +340,7 @@ export default function DashboardClient({
                   <BookingCard
                     key={b.id}
                     booking={b}
-                    canReview={b.status === 'completed' && !reviewed.has(b.id)}
+                    canReview={b.status === 'completed' && !!b.cleaner_id && !reviewed.has(b.id)}
                     onReview={() => setReviewBooking(b)}
                   />
                 ))}
@@ -385,7 +368,7 @@ export default function DashboardClient({
               <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-xl">🧹</div>
               <div>
                 <p className="font-semibold text-slate-800 text-sm">{t('our_team')}</p>
-                <p className="text-xs text-slate-500">{t('prepaid_cleanings')}</p>
+                <p className="text-xs text-slate-500">{t('our_team_sub')}</p>
               </div>
             </div>
             <Link href="/cleaners" className="text-blue-600 text-sm font-semibold hover:text-[#13274F]">
@@ -540,31 +523,10 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
       return;
     }
     setShowConfirm(false);
-    // Send cancellation email
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user?.email) {
-        const addr = b.address_snapshot
-          ? `${b.address_snapshot.street}, ${b.address_snapshot.city}`
-          : '';
-        await fetch('/api/email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'booking_cancelled',
-            data: {
-              email: user.email,
-              name: user.user_metadata?.full_name?.split(' ')[0] ?? 'Kliencie',
-              date: b.scheduled_date,
-              time: b.scheduled_time?.substring(0, 5),
-              address: addr,
-            },
-          }),
-        });
-      }
-    } catch (e) {
-      console.error('Email error:', e);
-    }
+    fetch('/api/email', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ type: 'booking_cancelled', bookingId: b.id }),
+    }).catch(() => {});
     onCancel?.();
     router.refresh();
   }
@@ -613,7 +575,10 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
 
       <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
         <span className="text-sm font-bold text-slate-800">{b.total_price?.toFixed(2)} zł</span>
-        <div className="flex gap-3 items-center">
+        <div className="flex gap-3 items-center flex-wrap justify-end">
+          {b.status === 'pending_payment' && (
+            <Link href={`/booking/pay/${b.id}`} className="text-xs font-bold text-white bg-[#0E9E7A] rounded-lg px-3 py-1.5">{t('book_pay')}</Link>
+          )}
           {isUpcoming && <AddToCalendar booking={b} />}
           {canReview && onReview && (
             <button
@@ -629,9 +594,10 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
             </button>
           )}
           {b.status === 'completed' && (
-            <button className="text-xs text-[#0E9E7A] font-semibold hover:text-[#13274F]">
+            <Link href={`/booking/new?service=${b.service_type}&hours=${b.duration_hours}${b.cleaner_id ? `&cleaner=${b.cleaner_id}` : ''}`}
+              className="text-xs text-[#0E9E7A] font-semibold hover:text-[#13274F]">
               {t('reorder')}
-            </button>
+            </Link>
           )}
           {canCancel && (
             <button

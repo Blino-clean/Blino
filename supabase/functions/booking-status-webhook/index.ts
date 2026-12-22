@@ -1,88 +1,56 @@
 /**
- * Supabase Edge Function: booking-status-webhook
- * Runtime: Deno
- *
- * Wywoływana przez Supabase Database Webhook po UPDATE na tabeli bookings.
- * Payload ma format Supabase Webhook: { type, table, record, old_record }
- *
- * Triggeruje send-sms na podstawie zmiany statusu.
+ * booking-status-webhook — woła go wyzwalacz w bazie po zmianie statusu zlecenia (nagłówek x-cron-secret).
+ * Wysyła SMS (send-sms) oraz e-maile, których nie wysyła nikt inny:
+ *  - odwołane zlecenie  → sprzątaczka,
+ *  - ręczny przydział przez admina → sprzątaczka i klient (przy przyjęciu oferty maila wysyła accept-offer).
  */
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-// Statusy które triggerują SMS (assigned obsługuje assign-cleaner bezpośrednio)
-const SMS_EVENTS: Record<string, string> = {
-  confirmed:   'confirmed',
-  in_progress: 'in_progress',
-  completed:   'completed',
-  cancelled:   'cancelled',
-};
+import { adminDb, APP_URL, button, callFunction, corsHeaders, dayLabel, details, emailOf, esc, getCaller, json, sendEmail } from '../_shared/common.ts';
 
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
-
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const caller = await getCaller(req);
+  if (!caller?.server) return json({ error: 'Unauthorized' }, 401);
   try {
-    const payload = await req.json();
-
-    // Supabase Webhook payload format
-    const { type, record, old_record } = payload;
-
-    if (type !== 'UPDATE' || !record) {
-      return new Response(JSON.stringify({ ok: true, skipped: 'not_update' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const { record, old_record } = await req.json();
+    const status = record?.status;
+    if (!record?.id || status === old_record?.status || !['assigned', 'in_progress', 'completed', 'cancelled'].includes(status)) {
+      return json({ ok: true, skipped: true });
     }
 
-    const newStatus = record.status;
-    const oldStatus = old_record?.status;
+    const db = adminDb();
+    const { data: b } = await db.from('bookings')
+      .select('id, client_id, cleaner_id, scheduled_date, scheduled_time, duration_hours, address_snapshot, cleaner_price').eq('id', record.id).maybeSingle();
+    if (!b) return json({ ok: true, skipped: true });
 
-    // Pomiń jeśli status nie zmienił się
-    if (newStatus === oldStatus) {
-      return new Response(JSON.stringify({ ok: true, skipped: 'status_unchanged' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const a = b.address_snapshot ?? {};
+    const info: [string, unknown][] = [
+      ['Data', dayLabel(b.scheduled_date)], ['Godzina', String(b.scheduled_time).slice(0, 5)], ['Czas trwania', `${b.duration_hours} h`],
+      ['Adres', [a.street, a.district, a.city].filter(Boolean).join(', ')],
+    ];
+
+    if (status === 'cancelled' && b.cleaner_id) {
+      const pay = Number(b.cleaner_price ?? 0);
+      await sendEmail(await emailOf(db, b.cleaner_id), `Zlecenie odwołane: ${dayLabel(b.scheduled_date)}, ${String(b.scheduled_time).slice(0, 5)}`, '❌ Zlecenie odwołane',
+        `<p>To zlecenie zostało odwołane. Nie musisz przyjeżdżać.</p>${details(info)}
+         ${pay > 0 ? `<p>Za późne odwołanie należy Ci się <strong>${pay.toFixed(2)} zł</strong>. Kwota jest w zakładce Zarobki.</p>` : ''}`);
     }
 
-    const event = SMS_EVENTS[newStatus];
-    if (!event) {
-      return new Response(JSON.stringify({ ok: true, skipped: `no_sms_for_status_${newStatus}` }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    console.log(`[booking-status-webhook] booking=${record.id} ${oldStatus} → ${newStatus} → sending SMS event=${event}`);
-
-    // Wywołaj send-sms
-    const smsRes = await fetch(
-      `${Deno.env.get('SUPABASE_URL')}/functions/v1/send-sms`,
-      {
-        method:  'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization:  `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
-        },
-        body: JSON.stringify({ bookingId: record.id, event }),
+    if (status === 'assigned' && b.cleaner_id) {
+      const { data: accepted } = await db.from('booking_offers').select('id')
+        .eq('booking_id', b.id).eq('cleaner_id', b.cleaner_id).eq('status', 'accepted').limit(1);
+      if (!accepted?.length) {
+        const { data: cleaner } = await db.from('profiles').select('full_name').eq('id', b.cleaner_id).maybeSingle();
+        await sendEmail(await emailOf(db, b.cleaner_id), `Przydzielono Ci zlecenie: ${dayLabel(b.scheduled_date)}`, '🧹 Masz nowe zlecenie',
+          `<p>Administrator przydzielił Ci to zlecenie.</p>${details(info)}${button(`${APP_URL}/cleaner`, 'Otwórz panel')}`);
+        await sendEmail(await emailOf(db, b.client_id), `Sprzątanie potwierdzone: ${dayLabel(b.scheduled_date)}`, '✅ Sprzątanie potwierdzone',
+          `${details(info)}<p>Przyjedzie: <strong>${esc(cleaner?.full_name ?? 'nasza sprzątaczka')}</strong></p>${button(`${APP_URL}/dashboard`, 'Zobacz zlecenie')}`);
       }
-    );
+    }
 
-    const smsJson = await smsRes.json();
-    console.log(`[booking-status-webhook] send-sms result:`, JSON.stringify(smsJson));
-
-    return new Response(JSON.stringify({ ok: true, event, sms: smsJson }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-
+    const sms = await callFunction('send-sms', { bookingId: b.id, event: status });
+    return json({ ok: true, event: status, sms: sms.data });
   } catch (err) {
-    console.error('[booking-status-webhook] error:', err);
-    // Zawsze zwróć 200 — Supabase ponawia przy błędach
-    return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error('[booking-status-webhook]', err);
+    return json({ ok: false, error: String(err) });
   }
 });

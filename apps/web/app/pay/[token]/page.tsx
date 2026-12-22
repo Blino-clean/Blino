@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useLang } from '../../../lib/useLang';
+import { LOCALES } from '../../../lib/i18n';
 import { LangSwitcher } from '../../../components/LangSwitcher';
 
 type BookingInfo = {
@@ -25,17 +26,11 @@ type TokenInfo = {
 
 type State = 'loading' | 'ready' | 'confirming' | 'done' | 'used' | 'expired' | 'error';
 
-const localeMap: Record<string, string> = {
-  pl: 'pl-PL', en: 'en-GB', uk: 'uk-UA', ru: 'ru-RU',
-  de: 'de-DE', es: 'es-ES', fr: 'fr-FR',
-};
-
 export default function PayTokenPage() {
   const { t, lang } = useLang();
   const { token } = useParams<{ token: string }>();
   const [state, setState]       = useState<State>('loading');
   const [info, setInfo]         = useState<TokenInfo | null>(null);
-  const [bookingId, setBookingId] = useState('');
 
   function getServiceLabel(type: string) {
     const map: Record<string, keyof ReturnType<typeof t extends (k: any) => any ? never : any>> = {
@@ -81,8 +76,6 @@ export default function PayTokenPage() {
         if (res.status === 410) { setState('expired'); return; }
         setState('error'); return;
       }
-      const json = await res.json();
-      setBookingId(json.bookingId ?? '');
       setState('done');
     } catch {
       setState('error');
@@ -92,7 +85,7 @@ export default function PayTokenPage() {
   if (state === 'loading') return <Shell><Spinner /></Shell>;
 
   if (state === 'used') return (
-    <Shell t={t}>
+    <Shell>
       <Icon>✅</Icon>
       <h2 className="text-xl font-bold text-slate-800 mb-2">{t('pay_already_confirmed')}</h2>
       <p className="text-sm text-slate-500">{t('pay_already_sub')}</p>
@@ -100,7 +93,7 @@ export default function PayTokenPage() {
   );
 
   if (state === 'expired') return (
-    <Shell t={t}>
+    <Shell>
       <Icon>⏰</Icon>
       <h2 className="text-xl font-bold text-slate-800 mb-2">{t('pay_expired_title')}</h2>
       <p className="text-sm text-slate-500">{t('pay_expired_sub')}</p>
@@ -109,7 +102,7 @@ export default function PayTokenPage() {
   );
 
   if (state === 'error') return (
-    <Shell t={t}>
+    <Shell>
       <Icon>❌</Icon>
       <h2 className="text-xl font-bold text-slate-800 mb-2">{t('pay_invalid_title')}</h2>
       <p className="text-sm text-slate-500">{t('pay_invalid_sub')}</p>
@@ -117,7 +110,7 @@ export default function PayTokenPage() {
   );
 
   if (state === 'done') return (
-    <Shell t={t}>
+    <Shell>
       <Icon>🎉</Icon>
       <h2 className="text-xl font-bold text-slate-800 mb-2">{t('pay_thanks_title')}</h2>
       <p className="text-sm text-slate-500 mb-4">{t('pay_thanks_sub')}</p>
@@ -128,7 +121,7 @@ export default function PayTokenPage() {
   );
 
   const b = info!.booking;
-  const locale = localeMap[lang] ?? 'pl-PL';
+  const locale = LOCALES[lang] ?? 'pl-PL';
   const date = b?.scheduled_date
     ? new Date(b.scheduled_date).toLocaleDateString(locale, {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -207,7 +200,7 @@ export default function PayTokenPage() {
   );
 }
 
-function Shell({ children, t }: { children: React.ReactNode; t?: any }) {
+function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 max-w-sm w-full p-8 text-center space-y-3">

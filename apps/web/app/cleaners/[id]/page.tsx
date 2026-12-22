@@ -2,13 +2,7 @@ import { createSupabaseServer, getUser } from '../../../lib/supabase-server';
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-
-const SERVICE_LABELS: Record<string, string> = {
-  standard: '🧹 Standardowe',
-  deep: '✨ Głębokie',
-  airbnb: '🏠 Airbnb',
-  move_in_out: '📦 Przeprowadzka',
-};
+import { serviceTitle } from '../../../lib/services';
 
 function Stars({ score, size = 'sm' }: { score: number; size?: 'sm' | 'lg' }) {
   const cls = size === 'lg' ? 'text-2xl' : 'text-sm';
@@ -31,7 +25,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
   // Profil sprzątaczki
   const { data: cleaner } = await supabase
     .from('public_cleaners')
-    .select('id, full_name, avatar_url, bio, city, cities, districts, created_at')
+    .select('id, full_name, avatar_url, bio, city, cities, districts, created_at, jobs_done')
     .eq('id', params.id)
     .single();
 
@@ -47,13 +41,6 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
     `)
     .eq('cleaner_id', params.id)
     .order('created_at', { ascending: false });
-
-  // Statystyki ukończonych zleceń
-  const { count: completedCount } = await supabase
-    .from('bookings')
-    .select('id', { count: 'exact', head: true })
-    .eq('cleaner_id', params.id)
-    .eq('status', 'completed');
 
   const reviewList = reviews ?? [];
   const avg = reviewList.length
@@ -86,7 +73,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
         {/* Hero card */}
         <div className="card p-6">
           <div className="flex items-start gap-4">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#EDF6FF] to-[#e6f8f4] flex items-center justify-center text-3xl font-bold text-[#13274F] flex-shrink-0 overflow-hidden">
+            <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-[#EDF6FF] to-[#e6f8f4] flex items-center justify-center text-3xl font-bold text-[#13274F] flex-shrink-0 overflow-hidden">
               {cleaner.avatar_url
                 ? <Image src={cleaner.avatar_url} alt={cleaner.full_name} fill className="object-cover" sizes="96px" />
                 : cleaner.full_name?.[0]?.toUpperCase()
@@ -143,7 +130,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-3">
           <div className="card p-4 text-center">
-            <p className="text-2xl font-bold text-slate-800">{completedCount ?? 0}</p>
+            <p className="text-2xl font-bold text-slate-800">{cleaner.jobs_done ?? 0}</p>
             <p className="text-xs text-slate-500 mt-0.5">zleceń</p>
           </div>
           <div className="card p-4 text-center">
@@ -214,7 +201,7 @@ export default async function CleanerProfilePage({ params }: { params: { id: str
                       </div>
                       {r.booking && (
                         <p className="text-xs text-slate-400 mt-0.5">
-                          {SERVICE_LABELS[(r.booking as any).service_type] ?? (r.booking as any).service_type}
+                          {serviceTitle((r.booking as any).service_type)}
                           {' · '}
                           {new Date((r.booking as any).scheduled_date).toLocaleDateString('pl-PL', {
                             day: 'numeric', month: 'long', year: 'numeric',

@@ -29,7 +29,7 @@ const API_KEY     = process.env.P24_API_KEY ?? '';
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type P24RegisterParams = {
-  bookingId: string;        // our booking UUID — used as sessionId
+  bookingId: string;        // id zlecenia — początek sessionId
   amount: number;           // in grosze (PLN × 100)
   description: string;      // e.g. "Blino — sprzątanie standardowe 3h"
   email: string;            // client email
@@ -37,13 +37,8 @@ export type P24RegisterParams = {
   phone?: string;           // optional, +48...
 };
 
-export type P24RegisterResult =
-  | { ok: true; token: string; redirectUrl: string }
-  | { ok: false; error: string };
-
-export type P24VerifyResult =
-  | { ok: true }
-  | { ok: false; error: string };
+export type P24RegisterResult = { ok: boolean; token?: string; redirectUrl?: string; error?: string };
+export type P24VerifyResult = { ok: boolean; error?: string };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -67,10 +62,13 @@ function basicAuth(): string {
  * Call this when the client clicks "Zapłać" in the booking summary.
  */
 export async function p24Register(params: P24RegisterParams): Promise<P24RegisterResult> {
+  if (!MERCHANT_ID || !CRC_KEY || !API_KEY) return { ok: false, error: 'Brak konfiguracji P24' };
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+  // Każda próba płatności dostaje własny numer sesji (klient może przerwać i zacząć od nowa); pierwsze 36 znaków to id zlecenia
+  const sessionId = `${params.bookingId}_${Date.now()}`;
 
   const sign = sha384({
-    sessionId:  params.bookingId,
+    sessionId,
     merchantId: MERCHANT_ID,
     amount:     params.amount,
     currency:   'PLN',
@@ -80,7 +78,7 @@ export async function p24Register(params: P24RegisterParams): Promise<P24Registe
   const body = {
     merchantId:  MERCHANT_ID,
     posId:       POS_ID,
-    sessionId:   params.bookingId,
+    sessionId,
     amount:      params.amount,
     currency:    'PLN',
     description: params.description,
@@ -92,9 +90,8 @@ export async function p24Register(params: P24RegisterParams): Promise<P24Registe
     urlReturn:   `${appUrl}/booking/status?id=${params.bookingId}`,
     urlStatus:   `${appUrl}/api/payment/webhook`,
     sign,
-    // Metody płatności: 154 = BLIK, 0 = wszystkie
-    // Możesz ograniczyć do BLIK + karty ustawiając channel
-    channel: 3, // 1=karty, 2=przelew, 4=BLIK; 3=karty+BLIK (1|2 bitmask)
+    // Suma kanałów wg dokumentacji P24: 4096 = karty, 8192 = BLIK
+    channel: 4096 + 8192,
   };
 
   try {
@@ -129,7 +126,7 @@ export async function p24Register(params: P24RegisterParams): Promise<P24Registe
  * Returns ok:true if P24 confirms the amount matches and payment is complete.
  */
 export async function p24Verify(params: {
-  sessionId:  string;   // = bookingId
+  sessionId:  string;   // id zlecenia + znacznik próby
   orderId:    number;   // p24OrderId from webhook
   amount:     number;   // amount in grosze from webhook
 }): Promise<P24VerifyResult> {
@@ -192,6 +189,7 @@ export function p24ValidateWebhookSign(payload: {
   statement:     string;
   sign:          string;
 }): boolean {
+  if (!CRC_KEY) return false; // bez klucza podpis dałoby się podrobić
   const expected = sha384({
     merchantId:   payload.merchantId,
     posId:        payload.posId,

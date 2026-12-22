@@ -5,6 +5,7 @@ import { AlertsBar, LeaveTab, PayoutsTab, RefundsTab, VerifyTab, ComplaintsTab, 
 import { useRouter } from 'next/navigation';
 import { CITIES as CITIES_DEF } from '../../lib/cities';
 import { getSupabaseClient } from '../../lib/supabase-client';
+import { SERVICE_LABELS } from '../../lib/services';
 
 type Booking = {
   id: string;
@@ -19,6 +20,7 @@ type Booking = {
   address_snapshot: Record<string, string>;
   client: { id: string; full_name: string; phone: string } | null;
   cleaner: { id: string; full_name: string } | null;
+  notes?: string | null;
 };
 
 type Cleaner = {
@@ -38,14 +40,8 @@ type Stats = {
   monthRevenue: number;
   monthPayout: number;
   monthCommission: number;
+  packagesSold: number;
   todayCount: number;
-};
-
-const SERVICE_LABELS: Record<string, string> = {
-  standard: 'Standardowe',
-  deep: 'Głębokie',
-  airbnb: 'Airbnb',
-  move_in_out: 'Przeprowadzka',
 };
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
@@ -108,7 +104,8 @@ export default function AdminClient({
   }
   useEffect(() => { if (tab === 'packages') loadPkgList(); }, [tab]);
   const [grantPkgClient, setGrantPkgClient] = useState('');
-  const [grantPkgType, setGrantPkgType] = useState('pkg_5');
+  const [grantPkgType, setGrantPkgType] = useState('5');
+  const [grantHours, setGrantHours] = useState(2);
   const [grantPkgNote, setGrantPkgNote] = useState('');
   const [grantingPkg, setGrantingPkg] = useState(false);
   const [grantPkgMsg, setGrantPkgMsg] = useState('');
@@ -188,9 +185,9 @@ export default function AdminClient({
         {/* KPI cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <KpiCard label="Zlecenia dziś" value={String(stats.todayCount)} sub="zaplanowane" />
-          <KpiCard label="Przychód (mies.)" value={fmt(stats.monthRevenue)} sub="wszystkie statusy" color="blue" />
-          <KpiCard label="Wypłaty (mies.)" value={fmt(stats.monthPayout)} sub="ukończone" color="orange" />
-          <KpiCard label="Prowizja (mies.)" value={fmt(stats.monthCommission)} sub="18% Blino" color="green" />
+          <KpiCard label="Przychód (mies.)" value={fmt(stats.monthRevenue)} sub="opłacone + opłaty za odwołanie" color="blue" />
+          <KpiCard label="Wypłaty (mies.)" value={fmt(stats.monthPayout)} sub="udział sprzątaczek" color="orange" />
+          <KpiCard label="Prowizja (mies.)" value={fmt(stats.monthCommission)} sub="przychód minus wypłaty" color="green" />
         </div>
 
         <AlertsBar bookings={bookings} supabase={supabase} onSelectBooking={(b: any) => { setTab('bookings'); setSelectedBooking(b); }} onOpenTab={(t: string) => setTab(t as any)} />
@@ -336,7 +333,8 @@ export default function AdminClient({
               <div className="space-y-3">
                 <FinRow label="Przychód brutto" value={fmt(stats.monthRevenue)} />
                 <FinRow label="Wypłaty sprzątaczek" value={fmt(stats.monthPayout)} color="text-orange-600" />
-                <FinRow label="Prowizja Blino (18%)" value={fmt(stats.monthCommission)} color="text-green-600" bold />
+                <FinRow label="Zostaje w Blino" value={fmt(stats.monthCommission)} color="text-green-600" bold />
+                <FinRow label="Sprzedane pakiety (przedpłaty w tym miesiącu)" value={fmt(stats.packagesSold)} />
               </div>
             </div>
 
@@ -440,11 +438,21 @@ export default function AdminClient({
                     onChange={e => setGrantPkgType(e.target.value)}
                     className="input-field text-sm"
                   >
-                    <option value="pkg_5">Pakiet 5 sprzątań (214 zł/szt.)</option>
-                    <option value="pkg_10">Pakiet 10 sprzątań (207 zł/szt.)</option>
-                    <option value="pkg_20">Pakiet 20 sprzątań (200 zł/szt.)</option>
-                    <option value="pkg_comp">Darmowe sprzątanie jako rekompensata (1 szt., 0 zł)</option>
+                    <option value="5">5 sprzątań</option>
+                    <option value="10">10 sprzątań</option>
+                    <option value="20">20 sprzątań</option>
+                    <option value="free">1 darmowe sprzątanie (rekompensata)</option>
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Długość jednego sprzątania</label>
+                  <select value={grantHours} onChange={e => setGrantHours(Number(e.target.value))} className="input-field text-sm">
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map(h => <option key={h} value={h}>{h} h</option>)}
+                  </select>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {grantPkgType === 'free' ? 'Klient nie płaci, sprzątaczka dostaje normalną stawkę (koszt Blino).' : 'Cena liczona z aktualnej stawki i rabatów w Ustawieniach.'}
+                  </p>
                 </div>
 
                 <div>
@@ -464,30 +472,16 @@ export default function AdminClient({
                     setGrantingPkg(true);
                     setGrantPkgMsg('');
 
-                    const PKG_DEFS: Record<string, { cleanings: number; price: number; total: number }> = {
-                      pkg_5:   { cleanings: 5,  price: 214, total: 1070 },
-                      pkg_10:  { cleanings: 10, price: 207, total: 2070 },
-                      pkg_20:  { cleanings: 20, price: 200, total: 4000 },
-                      pkg_comp:{ cleanings: 1,  price: 0,   total: 0    },
-                    };
-                    const def = PKG_DEFS[grantPkgType] ?? PKG_DEFS['pkg_5'];
-
-                    const { error } = await supabase.from('client_packages').insert({
-                      client_id:       grantPkgClient.trim(),
-                      package_def_id:  grantPkgType === 'pkg_comp' ? 'pkg_5' : grantPkgType,
-                      total_cleanings: def.cleanings,
-                      used_cleanings:  0,
-                      price_each:      def.price,
-                      total_paid:      def.total,
-                      status:          'active',
-                      notes:           grantPkgNote || (grantPkgType === 'pkg_comp' ? 'Darmowe sprzątanie — rekompensata' : '[manager grant]'),
+                    const free = grantPkgType === 'free';
+                    const n = free ? 1 : Number(grantPkgType);
+                    const { data, error } = await supabase.rpc('admin_grant_package', {
+                      p_client_id: grantPkgClient.trim(), p_cleanings: n, p_hours: grantHours, p_free: free, p_note: grantPkgNote,
                     });
-
                     setGrantingPkg(false);
-                    if (error) {
-                      setGrantPkgMsg(`❌ Błąd: ${error.message}`);
+                    if (error || !data?.ok) {
+                      setGrantPkgMsg(`❌ Błąd: ${data?.reason ?? error?.message ?? 'nieznany'}`);
                     } else {
-                      setGrantPkgMsg(`✅ Pakiet przyznany! (${def.cleanings} sprzątań dla klienta ${grantPkgClient.substring(0,8)}...)`);
+                      setGrantPkgMsg(`✅ Pakiet przyznany: ${n} × ${grantHours} h.`);
                       setGrantPkgClient('');
                       loadPkgList();
                       setGrantPkgNote('');
@@ -641,7 +635,7 @@ const POLISH_DISTRICTS: Record<string, string[]> = Object.fromEntries(
 );
 const DEFAULT_DISTRICTS = ['Centrum','Śródmieście','Północ','Południe','Wschód','Zachód'];
 
-function getDistricts(cleaner: Cleaner, cities: string[]) {
+function getDistricts(cities: string[]) {
   const all = new Set<string>();
   cities.forEach(city => {
     (POLISH_DISTRICTS[city] ?? DEFAULT_DISTRICTS).forEach(d => all.add(d));
@@ -660,7 +654,6 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
   const [cities, setCities] = useState<string[]>(cleaner.cities ?? []);
   const [districts, setDistricts] = useState<string[]>(cleaner.districts ?? []);
   const [bio, setBio] = useState(cleaner.bio ?? '');
-  const [rating, setRating] = useState(cleaner.rating ?? 5.0);
   const [saving, setSaving] = useState(false);
   const count = bookings.filter(b => b.cleaner?.id === cleaner.id).length;
   const [profOpen, setProfOpen] = useState(false);
@@ -735,7 +728,7 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
     setVacList(prev => prev.filter(v => v.id !== id));
   }
 
-  const availableDistricts = getDistricts(cleaner, cities);
+  const availableDistricts = getDistricts(cities);
 
   async function toggleActive() {
     setToggling(true);
@@ -750,7 +743,7 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
 
   async function saveProfile() {
     setSaving(true);
-    const { data, error } = await supabase.from('profiles').update({ cities, districts, bio, rating }).eq('id', cleaner.id).select('id');
+    const { data, error } = await supabase.from('profiles').update({ cities, districts, bio }).eq('id', cleaner.id).select('id');
     setSaving(false);
     if (error || !data?.length) {
       alert(`Nie udało się zapisać profilu. ${error?.message ?? 'Baza nie zezwoliła na zapis (brak uprawnień administratora do profili).'}`);
@@ -905,17 +898,6 @@ function CleanerRow({ cleaner, bookings, supabase, onRefresh }: {
             />
           </div>
 
-          {/* Rating */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Ocena ★ {rating.toFixed(1)}</label>
-            <input type="range" min="1" max="5" step="0.1" value={rating}
-              onChange={e => setRating(parseFloat(e.target.value))}
-              className="w-full accent-yellow-400" />
-            <div className="flex justify-between text-xs text-slate-400 mt-0.5">
-              <span>1.0</span><span>5.0</span>
-            </div>
-          </div>
-
           {/* Cities */}
           <div>
             <p className="text-xs font-semibold text-slate-600 mb-2">Obsługiwane miasta</p>
@@ -965,26 +947,48 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
   const [status, setStatus] = useState(b.status);
   const [saving, setSaving] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [error, setError] = useState('');
 
-  const s = STATUS_LABELS[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
+  // Zapis zlecenia; błąd zostaje widoczny w okienku
+  async function save(updates: Record<string, unknown>): Promise<boolean> {
+    setSaving(true);
+    setError('');
+    const { data, error: err } = await supabase.from('bookings').update(updates).eq('id', b.id).select('id');
+    setSaving(false);
+    if (err || !data?.length) { setError(`Nie udało się zapisać. ${err?.message ?? ''}`); return false; }
+    return true;
+  }
 
   async function handleSave() {
-    setSaving(true);
     const updates: Record<string, unknown> = { status };
-    if (assignId && assignId !== b.cleaner?.id) {
-      updates.cleaner_id = assignId;
-      if (status === 'paid') updates.status = 'assigned';
+    if (assignId !== (b.cleaner?.id ?? '')) {
+      updates.cleaner_id = assignId || null;
+      if (assignId && status === 'paid') updates.status = 'assigned';
+      if (!assignId && ['assigned', 'confirmed'].includes(status)) updates.status = 'paid'; // wraca do szukania
     }
-    await supabase.from('bookings').update(updates).eq('id', b.id);
+    if (await save(updates)) onRefresh();
+  }
+
+  async function handleCancel(noShow: boolean) {
+    setSaving(true);
+    setError('');
+    const { data, error: err } = await supabase.rpc('admin_cancel_booking', { p_booking_id: b.id, p_no_show: noShow });
     setSaving(false);
+    if (err || !data?.ok) { setError(data?.reason ?? err?.message ?? 'Nie udało się anulować.'); return; }
     onRefresh();
   }
 
-  async function handleCancel() {
+  async function runAssign() {
     setSaving(true);
-    await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id);
+    setError('');
+    const r = await fetch('/api/booking/assign', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookingId: b.id }),
+    }).catch(() => null);
+    const j = await r?.json().catch(() => ({}));
     setSaving(false);
-    onRefresh();
+    if (r?.ok && j?.ok !== false) { onRefresh(); return; }
+    setError(j?.reason === 'no_candidates' ? 'Nikt nie jest dostępny w tym terminie i dzielnicy. Przypisz kogoś ręcznie.'
+      : j?.reason === 'past' ? 'Termin tego zlecenia już minął.' : `Nie udało się uruchomić przydziału. ${j?.error ?? ''}`);
   }
 
   return (
@@ -1006,6 +1010,7 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
             <Row label="Usługa" value={`${SERVICE_LABELS[b.service_type] ?? b.service_type} · ${b.duration_hours}h`} />
             <Row label="Data" value={`${new Date(b.scheduled_date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${b.scheduled_time}`} />
             <Row label="Adres" value={b.address_snapshot ? `${b.address_snapshot.street}, ${b.address_snapshot.city}` : '—'} />
+            {b.notes && <Row label="Notatki" value={b.notes} />}
             <Row label="Kwota" value={`${b.total_price?.toFixed(2)} zł (wypłata: ${b.cleaner_price?.toFixed(2)} zł)`} />
           </div>
 
@@ -1032,9 +1037,9 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
               onChange={e => setStatus(e.target.value)}
               className="input-field text-sm"
             >
-              {Object.entries(STATUS_LABELS).map(([v, { label }]) => (
-                <option key={v} value={v}>{label}</option>
-              ))}
+              {Object.entries(STATUS_LABELS)
+                .filter(([v]) => v === b.status || !['cancelled', 'refunded'].includes(v)) // anulowanie tylko przyciskiem: liczy zwrot i pakiet
+                .map(([v, { label }]) => <option key={v} value={v}>{label}</option>)}
             </select>
           </div>
 
@@ -1044,20 +1049,7 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
               <p className="text-sm font-bold text-blue-900 mb-1">🔄 Zlecenie opłacone, brak sprzątaczki</p>
               <p className="text-xs text-blue-700 mb-3">Uruchom przydział jeszcze raz — oferta pójdzie do najlepiej dopasowanej sprzątaczki.</p>
               <button
-                onClick={async () => {
-                  setSaving(true);
-                  try {
-                    const r = await fetch('/api/booking/assign', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ bookingId: b.id }),
-                    });
-                    const j = await r.json().catch(() => ({}));
-                    alert(r.ok && j?.ok !== false ? 'Przydział uruchomiony. Sprawdź za chwilę, czy oferta poszła.' : `Nie udało się: ${j?.reason || j?.error || r.status}`);
-                  } catch { alert('Błąd połączenia.'); }
-                  setSaving(false);
-                  onRefresh();
-                }}
+                onClick={runAssign}
                 disabled={saving}
                 className="w-full py-2.5 bg-blue-600 text-white font-bold rounded-xl text-sm hover:bg-blue-700 disabled:opacity-50"
               >
@@ -1074,24 +1066,7 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
                 Sprawdź przelew na koncie, następnie potwierdź płatność — sprzątaczka zostanie automatycznie przypisana.
               </p>
               <button
-                onClick={async () => {
-                  setSaving(true);
-                  await supabase.from('bookings').update({
-                    status:  'paid',
-                    paid_at: new Date().toISOString(),
-                  }).eq('id', b.id);
-                  // Trigger assign-cleaner Edge Function
-                  try {
-                    const { data: { session: sess } } = await supabase.auth.getSession();
-                    await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`, {
-                      method:  'POST',
-                      headers: { 'Content-Type': 'application/json', ...(sess ? { Authorization: `Bearer ${sess.access_token}` } : {}) },
-                      body:    JSON.stringify({ bookingId: b.id }),
-                    });
-                  } catch {}
-                  setSaving(false);
-                  onRefresh();
-                }}
+                onClick={async () => { if (await save({ status: 'paid', paid_at: new Date().toISOString() })) await runAssign(); }}
                 disabled={saving}
                 className="w-full py-2.5 bg-green-600 text-white font-bold rounded-xl text-sm hover:bg-green-700 disabled:opacity-50"
               >
@@ -1100,33 +1075,33 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
             </div>
           )}
 
-          <div className="flex gap-3">
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="btn-primary flex-1 disabled:opacity-50"
-            >
-              {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
-            </button>
-            {!['cancelled', 'refunded', 'completed'].includes(b.status) && (
-              confirmCancel ? (
-                <button
-                  onClick={handleCancel}
-                  disabled={saving}
-                  className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl text-sm disabled:opacity-50"
-                >
-                  Potwierdź anulowanie
+          {error && <p className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{error}</p>}
+
+          {confirmCancel ? (
+            <div className="border border-red-200 rounded-xl p-4 space-y-2">
+              <p className="text-sm font-semibold text-slate-800">Dlaczego anulujesz?</p>
+              <button onClick={() => handleCancel(false)} disabled={saving} className="w-full py-2.5 bg-red-600 text-white font-semibold rounded-xl text-sm disabled:opacity-50">
+                Odwołuje Blino: pełny zwrot dla klienta
+              </button>
+              {!['pending_payment'].includes(b.status) && (
+                <button onClick={() => handleCancel(true)} disabled={saving} className="w-full py-2.5 border border-red-200 text-red-700 font-semibold rounded-xl text-sm disabled:opacity-50">
+                  Klient nieobecny: opłata 100%, sprzątaczka dostaje swoją część
                 </button>
-              ) : (
-                <button
-                  onClick={() => setConfirmCancel(true)}
-                  className="px-4 py-3 border border-red-200 text-red-600 font-semibold rounded-xl text-sm hover:bg-red-50"
-                >
+              )}
+              <button onClick={() => setConfirmCancel(false)} className="w-full py-2 text-sm text-slate-500">Nie anuluj</button>
+            </div>
+          ) : (
+            <div className="flex gap-3">
+              <button onClick={handleSave} disabled={saving} className="btn-primary flex-1 disabled:opacity-50">
+                {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
+              </button>
+              {!['cancelled', 'refunded', 'completed'].includes(b.status) && (
+                <button onClick={() => setConfirmCancel(true)} className="px-4 py-3 border border-red-200 text-red-600 font-semibold rounded-xl text-sm hover:bg-red-50">
                   Anuluj
                 </button>
-              )
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

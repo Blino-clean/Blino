@@ -2,24 +2,14 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-// Ścieżki publiczne — dostępne bez logowania
-const PUBLIC_PATHS = ['/', '/login', '/register', '/forgot-password', '/reset-password', '/auth', '/regulamin', '/polityka-prywatnosci'];
+// Ścieżki dostępne bez logowania ('/pay/' chroni tajny token w adresie)
+const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/auth/', '/regulamin', '/polityka-prywatnosci', '/praca', '/pay/'];
 
-const ROLE_HOME: Record<string, string> = {
-  client:  '/dashboard',
-  cleaner: '/jobs',
-  manager: '/admin',
-  owner:   '/admin',
-};
+const ROLE_HOME: Record<string, string> = { client: '/dashboard', cleaner: '/cleaner', manager: '/admin', owner: '/admin' };
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
-  const response = NextResponse.next({
-    request: { headers: request.headers },
-  });
-
-  const isPublic = PUBLIC_PATHS.some(p => pathname === p || (p !== '/' && pathname.startsWith(p)));
+  const { pathname, search, searchParams } = request.nextUrl;
+  const response = NextResponse.next({ request: { headers: request.headers } });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -36,39 +26,28 @@ export async function middleware(request: NextRequest) {
       },
     }
   );
-
   const { data: { user } } = await supabase.auth.getUser();
-  const session = user ? { user } : null;
 
-  // Niezalogowany próbuje wejść na chronioną stronę → landing
-  if (!session && !isPublic) {
-    return NextResponse.redirect(new URL('/', request.url));
+  // Przekierowanie, które nie gubi odświeżonej sesji
+  const redirectTo = (path: string) => {
+    const r = NextResponse.redirect(new URL(path, request.url));
+    response.cookies.getAll().forEach(c => r.cookies.set(c));
+    return r;
+  };
+
+  const isPublic = pathname === '/' || PUBLIC_PATHS.some(p => pathname.startsWith(p));
+  if (!user) {
+    // Po zalogowaniu wracamy tam, dokąd prowadził link (np. "Przyjmuję" z maila)
+    return isPublic ? response : redirectTo(`/login?next=${encodeURIComponent(pathname + search)}`);
   }
 
-  // Zalogowany wchodzi na / → przekieruj do właściwego panelu
-  if (session && pathname === '/') {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', session.user.id)
-      .single();
-
-    const role = profile?.role || 'client';
-    return NextResponse.redirect(new URL(ROLE_HOME[role], request.url));
+  // Zalogowany na stronie głównej, logowaniu lub rejestracji → swój panel (albo strona z linku)
+  if (pathname === '/' || pathname.startsWith('/login') || pathname.startsWith('/register')) {
+    const next = searchParams.get('next');
+    if (next && /^\/(?![/\\])/.test(next)) return redirectTo(next);
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
+    return redirectTo(ROLE_HOME[profile?.role ?? 'client'] ?? '/dashboard');
   }
-
-  // Zalogowany na /login lub /register → przekieruj do panelu
-  if (session && (pathname.startsWith('/login') || pathname.startsWith('/register'))) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', session.user.id)
-      .single();
-
-    const role = profile?.role || 'client';
-    return NextResponse.redirect(new URL(ROLE_HOME[role], request.url));
-  }
-
   return response;
 }
 

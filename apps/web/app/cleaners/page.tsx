@@ -10,42 +10,12 @@ export default async function CleanersPage() {
 
   const supabase = createSupabaseServer();
 
-  // Pobierz sprzątaczki z ich statystykami
-  const { data: cleaners } = await supabase
-    .from('public_cleaners')
-    .select('id, full_name, avatar_url, bio, city, districts')
-    .order('full_name');
-
-  // Dla każdej sprzątaczki pobierz agregat recenzji
-  const cleanerIds = (cleaners ?? []).map(c => c.id);
-
-  const { data: reviewStats } = await supabase
-    .from('reviews')
-    .select('cleaner_id, score')
-    .in('cleaner_id', cleanerIds);
-
-  // Policz statystyki per sprzątaczka
-  const stats: Record<string, { avg: number; count: number }> = {};
-  for (const id of cleanerIds) {
-    const scores = (reviewStats ?? []).filter(r => r.cleaner_id === id).map(r => r.score);
-    stats[id] = {
-      count: scores.length,
-      avg: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0,
-    };
-  }
-
-  const cleanersWithStats = (cleaners ?? []).map(c => ({
-    ...c,
-    ...stats[c.id] ?? { avg: 0, count: 0 },
-  }));
-
-  // Sortuj: najpierw z recenzjami (wg oceny), potem bez
-  cleanersWithStats.sort((a, b) => {
-    if (a.count === 0 && b.count === 0) return 0;
-    if (a.count === 0) return 1;
-    if (b.count === 0) return -1;
-    return b.avg - a.avg;
-  });
+  // Oceny i liczby pochodzą z widoku (tylko prawdziwe opinie); bez opinii na końcu
+  const { data } = await supabase.from('public_cleaners')
+    .select('id, full_name, avatar_url, bio, city, districts, rating, reviews_count').order('full_name');
+  const cleaners = (data ?? [])
+    .map(c => ({ ...c, count: c.reviews_count ?? 0, avg: Number(c.rating ?? 0) }))
+    .sort((a, b) => (b.count ? b.avg : 0) - (a.count ? a.avg : 0));
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -61,14 +31,14 @@ export default async function CleanersPage() {
           Poznaj nasz zespół. Możesz wybrać ulubioną sprzątaczkę podczas składania zamówienia.
         </p>
 
-        {cleanersWithStats.length === 0 ? (
+        {cleaners.length === 0 ? (
           <div className="card p-10 text-center">
             <div className="text-4xl mb-3">🧹</div>
             <p className="text-slate-500 text-sm">Brak dostępnych sprzątaczek.</p>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            {cleanersWithStats.map(c => (
+            {cleaners.map(c => (
               <Link
                 key={c.id}
                 href={`/cleaners/${c.id}`}
@@ -76,7 +46,7 @@ export default async function CleanersPage() {
               >
                 {/* Avatar + name */}
                 <div className="flex items-center gap-3 mb-3">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#EDF6FF] to-[#e6f8f4] flex items-center justify-center text-2xl font-bold text-[#13274F] flex-shrink-0 overflow-hidden">
+                  <div className="relative w-14 h-14 rounded-full bg-gradient-to-br from-[#EDF6FF] to-[#e6f8f4] flex items-center justify-center text-2xl font-bold text-[#13274F] flex-shrink-0 overflow-hidden">
                     {c.avatar_url
                       ? <Image src={c.avatar_url} alt={c.full_name} fill className="object-cover" sizes="48px" />
                       : c.full_name?.[0]?.toUpperCase()

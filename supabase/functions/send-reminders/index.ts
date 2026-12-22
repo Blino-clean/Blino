@@ -1,189 +1,51 @@
 /**
- * Supabase Edge Function: send-reminders
- * Runtime: Deno
- *
- * Wysyła SMS przypomnienia dzień przed wizytą.
- * Uruchamiaj codziennie o 18:00 (Supabase Cron lub zewnętrzny scheduler).
- *
- * Wywołanie: POST bez body (lub z { date: 'YYYY-MM-DD' } żeby testować inny dzień)
+ * send-reminders — cron codziennie o 18:00 (nagłówek x-cron-secret).
+ * Dzień przed wizytą wysyła SMS i e-mail do klienta oraz do sprzątaczki.
+ * Do testów można podać { date: 'YYYY-MM-DD' }.
  */
-
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { adminDb, APP_URL, button, callFunction, corsHeaders, dayLabel, details, emailOf, getCaller, json, sendEmail } from '../_shared/common.ts';
 
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
-
-  // Tylko zaufane wywołania serwerowe (cron, webhook, inne funkcje) z kluczem service role.
-  // Klucz anon jest publiczny, więc bez tego każdy mógłby wysyłać SMS-y na koszt Blino.
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const cronSecret = Deno.env.get('CRON_SECRET');
-  const okAuth = (!!serviceKey && req.headers.get('authorization') === `Bearer ${serviceKey}`) ||
-    (!!cronSecret && req.headers.get('x-cron-secret') === cronSecret);
-  if (!okAuth) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
-
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const caller = await getCaller(req);
+  if (!caller?.server) return json({ error: 'Unauthorized' }, 401);
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    );
-
-    // Ustal datę jutrzejszą (lub z body jeśli podano)
-    let targetDate: string;
-    try {
-      const body = await req.json().catch(() => ({}));
-      targetDate = body.date ?? '';
-    } catch {
-      targetDate = '';
-    }
-
-    if (!targetDate) {
-      // Jutro wg czasu Warszawy (nie UTC), żeby cron o dowolnej porze liczył właściwy dzień
-      const todayPl = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' }); // 'YYYY-MM-DD'
-      const d = new Date(`${todayPl}T12:00:00Z`);
+    const body = await req.json().catch(() => ({}));
+    let date: string = body?.date ?? '';
+    if (!date) { // jutro wg czasu Warszawy
+      const d = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })}T12:00:00Z`);
       d.setUTCDate(d.getUTCDate() + 1);
-      targetDate = d.toISOString().split('T')[0];
+      date = d.toISOString().slice(0, 10);
     }
 
-    console.log(`[send-reminders] Sending reminders for date: ${targetDate}`);
+    const db = adminDb();
+    const { data: bookings, error } = await db.from('bookings')
+      .select('id, client_id, cleaner_id, scheduled_date, scheduled_time, duration_hours, address_snapshot')
+      .eq('scheduled_date', date).in('status', ['assigned', 'confirmed']);
+    if (error) throw error;
 
-    // Pobierz wszystkie potwierdzone/przypisane wizyty na jutro
-    const { data: bookings, error: bookingsErr } = await supabase
-      .from('bookings')
-      .select(`
-        id,
-        client_id,
-        scheduled_date,
-        scheduled_time,
-        duration_hours,
-        address_snapshot,
-        status,
-        client:profiles!bookings_client_id_fkey(full_name, phone),
-        cleaner:profiles!bookings_cleaner_id_fkey(full_name, phone)
-      `)
-      .eq('scheduled_date', targetDate)
-      .in('status', ['assigned', 'confirmed']);
+    const ids = [...new Set((bookings ?? []).flatMap((b: any) => [b.client_id, b.cleaner_id]).filter(Boolean))];
+    const { data: people } = ids.length ? await db.from('profiles').select('id, full_name, phone').in('id', ids) : { data: [] };
+    const who = (id: string) => (people ?? []).find((p: any) => p.id === id);
 
-    if (bookingsErr) {
-      console.error('[send-reminders] DB error:', bookingsErr);
-      throw bookingsErr;
-    }
-
-    if (!bookings?.length) {
-      console.log(`[send-reminders] No bookings found for ${targetDate}`);
-      return new Response(JSON.stringify({ ok: true, sent: 0, date: targetDate }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    console.log(`[send-reminders] Found ${bookings.length} bookings to remind`);
-
-    const smsUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/send-sms`;
-    const authHeader = `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`;
-
-    let sent = 0;
-    const errors: string[] = [];
-
-    for (const booking of bookings) {
-      const time = booking.scheduled_time?.substring(0, 5) ?? '?';
-      const city = booking.address_snapshot?.city ?? '';
-      const street = booking.address_snapshot?.street ?? '';
-      const address = [street, city].filter(Boolean).join(', ');
-
-      // SMS do klienta
-      const clientPhone = (booking.client as any)?.phone;
-      const clientName  = (booking.client as any)?.full_name?.split(' ')[0] ?? 'Kliencie';
-      if (clientPhone) {
-        const clientMsg = `Blino: Jutro o ${time} przyjedzie do Ciebie sprzątaczka. Adres: ${address}. W razie pytań: blino.pl`;
-        try {
-          await fetch(smsUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: authHeader },
-            body: JSON.stringify({ to: clientPhone, message: clientMsg }),
-          });
-          sent++;
-          console.log(`[send-reminders] ✓ Client SMS → ${clientPhone} (booking ${booking.id})`);
-        } catch (e) {
-          errors.push(`client:${booking.id}:${String(e)}`);
-        }
-      }
-
-      // E-mail do klienta (opcjonalnie: wymaga secretów SITE_URL i EMAIL_SERVICE_KEY)
-      const siteUrl = Deno.env.get('SITE_URL');
-      const emailKey = Deno.env.get('EMAIL_SERVICE_KEY');
-      if (siteUrl && emailKey && booking.client_id) {
-        try {
-          const { data: au } = await supabase.auth.admin.getUserById(booking.client_id);
-          const clientEmail = au?.user?.email;
-          if (clientEmail) {
-            const r = await fetch(`${siteUrl}/api/email`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-service-key': emailKey },
-              body: JSON.stringify({
-                type: 'booking_reminder',
-                data: {
-                  email: clientEmail,
-                  name: clientName,
-                  date: booking.scheduled_date,
-                  time,
-                  cleanerName: (booking.cleaner as any)?.full_name?.split(' ')[0] ?? '',
-                },
-              }),
-            });
-            if (!r.ok) errors.push(`email:${booking.id}:HTTP ${r.status}`);
-            else console.log(`[send-reminders] ✓ Client email (booking ${booking.id})`);
-          }
-        } catch (e) {
-          errors.push(`email:${booking.id}:${String(e)}`);
-        }
-      }
-
-      // SMS do sprzątaczki
-      const cleanerPhone = (booking.cleaner as any)?.phone;
-      const cleanerName  = (booking.cleaner as any)?.full_name?.split(' ')[0] ?? 'Sprzątaczko';
-      if (cleanerPhone) {
-        const cleanerMsg = `Blino: Przypomnienie! Jutro o ${time} masz zlecenie. Adres: ${address}. Zaplanuj dojazd z zapasem.`;
-        try {
-          await fetch(smsUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: authHeader },
-            body: JSON.stringify({ to: cleanerPhone, message: cleanerMsg }),
-          });
-          sent++;
-          console.log(`[send-reminders] ✓ Cleaner SMS → ${cleanerPhone} (booking ${booking.id})`);
-        } catch (e) {
-          errors.push(`cleaner:${booking.id}:${String(e)}`);
-        }
+    let sms = 0, emails = 0;
+    for (const b of bookings ?? []) {
+      const time = String(b.scheduled_time).slice(0, 5);
+      const address = [b.address_snapshot?.street, b.address_snapshot?.city].filter(Boolean).join(', ');
+      const info = details([['Data', dayLabel(b.scheduled_date)], ['Godzina', time], ['Czas trwania', `${b.duration_hours} h`], ['Adres', address]]);
+      const jobs: [string, string, string, string][] = [
+        [b.client_id, `Blino: jutro o ${time} przyjedzie do Ciebie sprzataczka. Adres: ${address}.`, 'Jutro masz sprzątanie', '/dashboard'],
+        [b.cleaner_id, `Blino: jutro o ${time} masz zlecenie. Adres: ${address}. Zaplanuj dojazd z zapasem.`, 'Jutro masz zlecenie', '/cleaner'],
+      ];
+      for (const [id, text, title, path] of jobs) {
+        const phone = who(id)?.phone;
+        if (phone && (await callFunction('send-sms', { to: phone, message: text })).data?.ok) sms++;
+        if (await sendEmail(await emailOf(db, id), `${title}, ${time}`, `⏰ ${title}`, `${info}${button(`${APP_URL}${path}`, 'Zobacz szczegóły')}`)) emails++;
       }
     }
-
-    console.log(`[send-reminders] Done. Sent: ${sent}, Errors: ${errors.length}`);
-
-    return new Response(JSON.stringify({
-      ok: true,
-      date: targetDate,
-      bookings: bookings.length,
-      sent,
-      errors: errors.length > 0 ? errors : undefined,
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-
+    return json({ ok: true, date, bookings: bookings?.length ?? 0, sms, emails });
   } catch (err) {
-    console.error('[send-reminders] Fatal error:', err);
-    return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error('[send-reminders]', err);
+    return json({ ok: false, error: String(err) }, 500);
   }
 });

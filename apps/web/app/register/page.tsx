@@ -1,11 +1,12 @@
 'use client';
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
 import { BlinoLogo } from '../../components/BlinoLogo';
+import { Turnstile, TURNSTILE_ENABLED, resetTurnstile } from '../../components/Turnstile';
 
 type Role = 'client' | 'cleaner';
 
@@ -29,30 +30,6 @@ function RegisterPage() {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
-  const captchaRef = useRef<HTMLDivElement>(null);
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-
-  // Zabezpieczenie przed botami (Cloudflare Turnstile) — działa tylko, gdy ustawiony jest klucz
-  useEffect(() => {
-    if (!siteKey || done) return;
-    const w = window as any;
-    const render = () => {
-      if (!captchaRef.current || !w.turnstile || captchaRef.current.childElementCount) return;
-      w.turnstile.render(captchaRef.current, {
-        sitekey: siteKey,
-        language: 'pl',
-        callback: (tok: string) => setCaptchaToken(tok),
-        'expired-callback': () => setCaptchaToken(''),
-        'error-callback': () => setCaptchaToken(''),
-      });
-    };
-    if (w.turnstile) { render(); return; }
-    const sc = document.createElement('script');
-    sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    sc.async = true;
-    sc.onload = render;
-    document.head.appendChild(sc);
-  }, [siteKey, done]);
 
   useEffect(() => {
     if (params.get('role') === 'cleaner') setRole('cleaner');
@@ -69,7 +46,7 @@ function RegisterPage() {
     }
     if (password.length < 8) { setError(t('error_password_short')); return; }
     if (password !== confirm) { setError(t('error_password_mismatch')); return; }
-    if (siteKey && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); return; }
+    if (TURNSTILE_ENABLED && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); return; }
 
     setLoading(true);
 
@@ -86,7 +63,7 @@ function RegisterPage() {
     setLoading(false);
 
     if (error) {
-      (window as any).turnstile?.reset();
+      resetTurnstile();
       setCaptchaToken('');
       if (error.message.includes('already registered')) {
         setError(t('error_email_exists'));
@@ -96,20 +73,11 @@ function RegisterPage() {
       return;
     }
 
-    // Send welcome email
-    try {
-      await fetch('/api/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'welcome',
-          data: { email, name: fullName.split(' ')[0] },
-        }),
-      });
-    } catch (e) {}
+    // Supabase nie zgłasza błędu dla zajętego adresu, tylko zwraca konto bez tożsamości
+    if (signUpData?.user?.identities?.length === 0) { setError(t('error_email_exists')); return; }
     // Gdy włączone jest potwierdzanie e-maila, nie ma jeszcze sesji — pokaż ekran „sprawdź e-mail"
     if (!signUpData?.session) { setDone(true); return; }
-    router.push('/dashboard');
+    router.push('/');
   }
 
   if (done) return (
@@ -247,7 +215,7 @@ function RegisterPage() {
               )}
             </div>
 
-            {siteKey && <div ref={captchaRef} className="flex justify-center" />}
+            <Turnstile onToken={setCaptchaToken} />
 
             <button type="submit" disabled={loading} className="btn-primary mt-2">
               {loading ? (
@@ -261,7 +229,7 @@ function RegisterPage() {
               {t('register_terms')}{' '}
               <a href="/regulamin" className="underline hover:text-slate-600">{t('terms_link')}</a>
               {' '}i{' '}
-              <a href="/prywatnosc" className="underline hover:text-slate-600">{t('privacy_link')}</a>
+              <a href="/polityka-prywatnosci" className="underline hover:text-slate-600">{t('privacy_link')}</a>
             </p>
           </form>
         </div>

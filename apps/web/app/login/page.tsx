@@ -1,6 +1,6 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Turnstile, TURNSTILE_ENABLED, resetTurnstile } from '../../components/Turnstile';
 import Link from 'next/link';
 import { BlinoLogo } from '../../components/BlinoLogo';
@@ -8,7 +8,6 @@ import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
-
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,13 +18,15 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
+  const [confirmFailed, setConfirmFailed] = useState(false);
+  useEffect(() => { setConfirmFailed(new URLSearchParams(window.location.search).get('confirm') === 'failed'); }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     if (TURNSTILE_ENABLED && !captchaToken) { setError('Potwierdź, że nie jesteś robotem.'); return; }
     setLoading(true);
     setError('');
-    const { error, data } = await supabase.auth.signInWithPassword({
+    const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(), password,
       ...(captchaToken ? { options: { captchaToken } } : {}),
     });
@@ -35,10 +36,10 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
-    const userEmail = data.user!.email || '';
-    const managerEmails = ['blinostart@gmail.com'];
-    const dest = managerEmails.includes(userEmail) ? '/admin' : '/dashboard';
-    router.push(dest);
+    // Dokąd dalej, decyduje middleware: strona z linku (?next=) albo panel zgodny z rolą
+    const next = new URLSearchParams(window.location.search).get('next');
+    router.push(next && /^\/(?![/\\])/.test(next) ? next : '/');
+    router.refresh();
   }
 
   return (
@@ -57,6 +58,9 @@ export default function LoginPage() {
         </div>
         <div className="card p-8">
           <h2 className="text-xl font-bold text-slate-800 mb-6">{t('login_title')}</h2>
+          {confirmFailed && !error && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 mb-4">{t('confirm_failed')}</div>
+          )}
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">
               {error}

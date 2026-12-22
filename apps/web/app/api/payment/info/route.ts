@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
  * (Tabela payment_tokens nie jest już publicznie czytelna.)
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { adminDb } from '../../../../lib/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -13,10 +13,7 @@ export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get('token') ?? '';
   if (!UUID.test(token)) return NextResponse.json({ error: 'Invalid token' }, { status: 400 });
 
-  const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+  const supabaseAdmin = adminDb();
 
   const { data: row } = await supabaseAdmin
     .from('payment_tokens')

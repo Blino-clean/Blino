@@ -240,7 +240,7 @@ export default function PolitykaPrywatnosci() {
       {/* Footer */}
       <footer className="border-t border-slate-200 mt-6 py-6">
         <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-          <span>© 2024 blino</span>
+          <span>© {new Date().getFullYear()} Blino</span>
           <div className="flex gap-4">
             <Link href="/regulamin" className="hover:text-slate-600">Regulamin</Link>
             <Link href="/" className="hover:text-slate-600">Strona główna</Link>

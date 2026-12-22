@@ -8,18 +8,16 @@ import { useParams, useRouter } from 'next/navigation';
 import { getSupabaseClient } from '../../../../lib/supabase-client';
 import Link from 'next/link';
 import { useLang } from '../../../../lib/useLang';
+import { LOCALES } from '../../../../lib/i18n';
 import { LangSwitcher } from '../../../../components/LangSwitcher';
-
-const localeMap: Record<string, string> = {
-  pl: 'pl-PL', en: 'en-GB', uk: 'uk-UA', ru: 'ru-RU',
-  de: 'de-DE', es: 'es-ES', fr: 'fr-FR',
-};
+import { useSettings } from '../../../../lib/useSettings';
 
 export default function PayBookingPage() {
   const { t, lang } = useLang();
   const { id: bookingId } = useParams<{ id: string }>();
   const router   = useRouter();
   const supabase = getSupabaseClient();
+  const { testPayments } = useSettings();
 
   const [booking,          setBooking]          = useState<any>(null);
   const [loading,          setLoading]          = useState(true);
@@ -30,7 +28,6 @@ export default function PayBookingPage() {
   const [packageBalance,   setPackageBalance]   = useState(0);
   const [usingPackage,     setUsingPackage]     = useState(false);
   const [packageSuccess,   setPackageSuccess]   = useState(false);
-  const [sameDay,          setSameDay]          = useState(false);
   const [packageUsed,      setPackageUsed]      = useState(false);
   const [surchargeMsg,     setSurchargeMsg]     = useState('');
   const [autoDone,         setAutoDone]         = useState(false);
@@ -67,8 +64,6 @@ export default function PayBookingPage() {
         .eq('status', 'active')
         .eq('hours_per_cleaning', b.duration_hours);
 
-      const createdDay = new Date(b.created_at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
-      setSameDay(createdDay === b.scheduled_date);
       setPackageUsed(String(b.notes ?? '').includes('[pakiet:'));
       const total = (pkgs ?? []).reduce((s: number, p: any) => s + (p.remaining ?? 0), 0);
       setPackageBalance(total);
@@ -150,6 +145,18 @@ export default function PayBookingPage() {
     }
   }
 
+  async function payOnline() {
+    setGenerating(true);
+    setError('');
+    const res = await fetch('/api/payment/create', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookingId }),
+    }).catch(() => null);
+    const json = await res?.json().catch(() => null);
+    if (res?.ok && json?.redirectUrl) { window.location.href = json.redirectUrl; return; }
+    setError('Płatność jest chwilowo niedostępna. Spróbuj za kilka minut albo napisz na kontakt@blino.pl.');
+    setGenerating(false);
+  }
+
   function copyLink() {
     navigator.clipboard.writeText(paymentUrl);
     setCopied(true);
@@ -178,7 +185,7 @@ export default function PayBookingPage() {
     </div>
   );
 
-  const locale = localeMap[lang] ?? 'pl-PL';
+  const locale = LOCALES[lang] ?? 'pl-PL';
   const date = new Date(booking.scheduled_date).toLocaleDateString(locale, {
     weekday: 'long', day: 'numeric', month: 'long',
   });
@@ -265,6 +272,10 @@ export default function PayBookingPage() {
               <div className="w-5 h-5 rounded-full border-2 border-slate-200 border-t-[#0E9E7A] animate-spin" />
               <span className="text-sm text-slate-500">{t('bpay_generating')}</span>
             </div>
+          ) : !testPayments ? (
+            <button onClick={payOnline} className="w-full py-3 bg-[#0E9E7A] text-white font-bold rounded-xl text-sm hover:bg-[#0c8a6a] transition-colors">
+              {t('pay_now')}
+            </button>
           ) : paymentUrl ? (
             <>
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">

@@ -5,11 +5,11 @@ import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
 import { BlinoLogo } from '../../components/BlinoLogo';
 import { getSupabaseClient } from '../../lib/supabase-client';
+import { CHECKLISTS, serviceLabel } from '../../lib/services';
+import AvailabilityPanel from './AvailabilityPanel';
+import ReviewsTab from './ReviewsTab';
+import LevelCard from './LevelCard';
 
-const SERVICE_LABELS: Record<string, string> = {
-  standard: 'Standardowe', deep: 'Głębokie', moving: 'Po przeprowadzce',
-  office: 'Biurowe', window: 'Mycie okien',
-};
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   pending_payment: { label: 'Oczekuje płatności', color: 'bg-amber-100 text-amber-800' },
   paid:            { label: 'Opłacone', color: 'bg-[#EDF6FF] text-[#13274F]' },
@@ -25,8 +25,8 @@ const REPORT_TYPES = [
   { id: 'absence', label: '🤒 Nieobecność' },
   { id: 'other', label: '📝 Inne' },
 ];
+// Kalendarz to prywatne notatki. Nieobecności zgłasza się w zakładce Grafik (wniosek zatwierdza administrator).
 const EVENT_TYPES = [
-  { id: 'unavailable', label: '🔴 Niedostępna' },
   { id: 'personal', label: '📅 Osobiste' },
   { id: 'note', label: '📝 Notatka' },
 ];
@@ -40,17 +40,19 @@ function formatShort(d: string) {
 
 const WARSAW_DISTRICTS = getDistrictNames('Warszawa');
 
-export default function CleanerClient({ profile, verified = true, bookings, calendarEvents: initEvents, reports: initReports }: any) {
+export default function CleanerClient({ profile, verified = true, bookings, calendarEvents: initEvents, reports: initReports, reviews }: any) {
   const supabase = getSupabaseClient();
-  const [tab, setTab] = useState<'bookings'|'calendar'|'reports'|'earnings'|'settings'>('bookings');
+  const [tab, setTab] = useState<'bookings'|'schedule'|'reviews'|'calendar'|'reports'|'earnings'|'settings'>('bookings');
   const [bookingTab, setBookingTab] = useState<'upcoming'|'history'>('upcoming');
   const [events, setEvents] = useState(initEvents);
   const [reports, setReports] = useState(initReports);
   const [actionLoading, setActionLoading] = useState<string|null>(null);
+  const [actionError, setActionError] = useState('');
   const [districts, setDistricts] = useState<string[]>(canonicalDistricts(profile.districts));
   const [districtsSaving, setDistrictsSaving] = useState(false);
   const [districtsSaved, setDistrictsSaved] = useState(false);
-  const { lang, t } = useLang();
+  const [districtsError, setDistrictsError] = useState('');
+  const { t } = useLang();
 
   const [showEventForm, setShowEventForm] = useState(false);
   const [eventForm, setEventForm] = useState({ title:'', date:'', time_start:'', time_end:'', type:'note', notes:'' });
@@ -76,9 +78,10 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
         .eq('booking_id', (acceptId || rejectId)!)
         .eq('cleaner_id', profile.id)
         .eq('status', 'pending')
-        .single()
+        .maybeSingle()
         .then(({ data }) => {
           if (data) handleOffer(data.id, acceptId ? 'accept' : 'reject');
+          else setActionError('Ta oferta już wygasła albo została rozpatrzona.');
         });
       window.history.replaceState({}, '', '/cleaner');
     }
@@ -101,19 +104,24 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
 
   async function handleOffer(offerId: string, action: 'accept' | 'reject') {
     setOfferLoading(offerId);
+    setActionError('');
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/accept-offer`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-        },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
         body: JSON.stringify({ offerId, action }),
       });
       if (res.ok) {
         setOffers(o => o.filter(x => x.id !== offerId));
         if (action === 'accept') window.location.reload();
+      } else {
+        const out = await res.json().catch(() => ({}));
+        setActionError(out.error || 'Nie udało się zapisać odpowiedzi. Spróbuj ponownie.');
+        loadOffers();
       }
+    } catch {
+      setActionError('Brak połączenia. Sprawdź internet i spróbuj ponownie.');
     } finally {
       setOfferLoading(null);
     }
@@ -156,19 +164,19 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
 
   async function updateStatus(id: string, status: string) {
     setActionLoading(id);
-    await supabase.from('bookings').update({ status }).eq('id', id);
-    if (status === 'completed') {
-      try {
-        await fetch('/api/email/completed', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ booking_id: id }),
-        });
-      } catch (e) {
-        console.error('Email error:', e);
-      }
+    setActionError('');
+    const { data, error } = await supabase.from('bookings').update({ status }).eq('id', id).select('id');
+    if (error || !data?.length) {
+      console.error('Status:', error?.message);
+      setActionError('Nie udało się zmienić statusu. Odśwież stronę i spróbuj ponownie.');
+      setActionLoading(null);
+      return;
     }
-    setActionLoading(null);
+    if (status === 'completed') {
+      await fetch('/api/email/completed', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookingId: id }),
+      }).catch(() => {});
+    }
     window.location.reload();
   }
 
@@ -210,8 +218,10 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
 
   async function saveDistricts() {
     setDistrictsSaving(true);
-    await supabase.from('profiles').update({ districts: canonicalDistricts(districts) }).eq('id', profile.id);
+    setDistrictsError('');
+    const { data, error } = await supabase.from('profiles').update({ districts: canonicalDistricts(districts) }).eq('id', profile.id).select('id');
     setDistrictsSaving(false);
+    if (error || !data?.length) { setDistrictsError('Nie udało się zapisać dzielnic. Spróbuj ponownie.'); return; }
     setDistrictsSaved(true);
     setTimeout(() => setDistrictsSaved(false), 2500);
   }
@@ -221,10 +231,10 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
-        <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3"><BlinoLogo size="sm" /><LangSwitcher /></div>
+        <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0"><BlinoLogo size="sm" /><LangSwitcher /></div>
           <div className="flex items-center gap-2">
-            <span className="text-sm text-slate-600">{profile.full_name?.split(' ')[0]}</span>
+            <span className="hidden sm:inline text-sm text-slate-600">{profile.full_name?.split(' ')[0]}</span>
             <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-[#13274F] font-bold text-sm">
               {profile.full_name?.[0] ?? '?'}
             </div>
@@ -267,7 +277,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
 
       <div className="bg-white border-b border-slate-100 sticky top-14 z-10">
         <div className="max-w-lg mx-auto px-4 flex gap-1 overflow-x-auto">
-          {[{id:'bookings',label:'🧹 '+t('tab_bookings').replace('🧹 ','')},{id:'calendar',label:'📅 '+t('tab_calendar').replace('📅 ','')},{id:'reports',label:'📋 '+t('tab_reports').replace('📋 ','')},{id:'earnings',label:'💰 '+t('tab_earnings').replace('💰 ','')},{id:'settings',label:'⚙️ '+t('tab_settings').replace('⚙️ ','')}].map(t => (
+          {[{id:'bookings',label:'🧹 '+t('tab_bookings').replace('🧹 ','')},{id:'schedule',label:'🗓️ Grafik'},{id:'reviews',label:'⭐ Opinie'},{id:'calendar',label:'📝 '+t('tab_calendar').replace('📅 ','')},{id:'reports',label:'📋 '+t('tab_reports').replace('📋 ','')},{id:'earnings',label:'💰 '+t('tab_earnings').replace('💰 ','')},{id:'settings',label:'⚙️ '+t('tab_settings').replace('⚙️ ','')}].map(t => (
             <button key={t.id} onClick={() => setTab(t.id as any)}
               className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab===t.id?'border-[#0E9E7A] text-blue-600':'border-transparent text-slate-500 hover:text-slate-700'}`}>
               {t.label}
@@ -277,6 +287,22 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
       </div>
 
       <div className="max-w-lg mx-auto px-4 py-5 space-y-4">
+        {actionError && (
+          <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 flex justify-between gap-3">
+            <span>{actionError}</span>
+            <button onClick={() => setActionError('')} aria-label="Zamknij">✕</button>
+          </div>
+        )}
+
+        {tab === 'schedule' && <AvailabilityPanel cleanerId={profile.id} />}
+
+        {tab === 'reviews' && (<>
+          <LevelCard
+            completedTotal={bookings.filter((b: any) => b.status === 'completed').length}
+            avgScore={reviews.length ? reviews.reduce((s: number, r: any) => s + Number(r.score), 0) / reviews.length : null}
+          />
+          <ReviewsTab reviews={reviews} />
+        </>)}
 
         {tab === 'bookings' && (<>
 
@@ -296,7 +322,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
                   <div key={offer.id} className={`rounded-2xl border-2 p-4 space-y-3 ${expiring ? 'border-red-400 bg-red-50' : 'border-[#0E9E7A] bg-blue-50'}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-bold text-slate-800 text-base">{SERVICE_LABELS[b?.service_type] ?? b?.service_type}</p>
+                        <p className="font-bold text-slate-800 text-base">{serviceLabel(b?.service_type)}</p>
                         <p className="text-sm text-slate-600">{b?.scheduled_date ? new Date(b.scheduled_date+'T00:00:00').toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'}) : ''} · {(b?.scheduled_time??'').substring(0,5)} · {b?.duration_hours}h</p>
                       </div>
                       <div className={`text-right shrink-0 font-bold text-lg tabular-nums ${expiring ? 'text-red-600' : 'text-blue-600'}`}>
@@ -339,7 +365,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
           </div>
           {bookingTab==='upcoming' && (upcoming.length===0
             ? <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">🧹</p><p className="font-medium">Brak nadchodzących zleceń</p></div>
-            : upcoming.map(b=><BookingCard key={b.id} booking={b} onAction={updateStatus} loading={actionLoading===b.id}/>)
+            : upcoming.map((b: any)=><BookingCard key={b.id} booking={b} onAction={updateStatus} loading={actionLoading===b.id}/>)
           )}
           {bookingTab==='history' && (history.length===0
             ? <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">📂</p><p className="font-medium">Brak historii</p></div>
@@ -360,7 +386,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
                 <input type="time" value={eventForm.time_start} onChange={e=>setEventForm(f=>({...f,time_start:e.target.value}))} className={inp}/>
                 <input type="time" value={eventForm.time_end} onChange={e=>setEventForm(f=>({...f,time_end:e.target.value}))} className={inp}/>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {EVENT_TYPES.map(t=>(
                   <button key={t.id} type="button" onClick={()=>setEventForm(f=>({...f,type:t.id}))}
                     className={`py-2 px-2 rounded-xl text-xs font-medium border transition-all text-center ${eventForm.type===t.id?'bg-blue-600 border-[#0E9E7A] text-white':'bg-white border-slate-200 text-slate-700'}`}>
@@ -378,11 +404,11 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
             </div>
           )}
           {events.length===0 && !showEventForm && (
-            <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">📅</p><p className="font-medium">Brak wydarzeń</p><p className="text-sm mt-1">Dodaj urlop, notatki lub niedostępność</p></div>
+            <div className="text-center py-16 text-slate-400"><p className="text-4xl mb-3">📅</p><p className="font-medium">Brak wydarzeń</p><p className="text-sm mt-1">Tu zapisujesz prywatne notatki. Urlop zgłosisz w zakładce Grafik.</p></div>
           )}
           {events.map((ev: any)=>(
             <div key={ev.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
-              <div className="text-2xl">{EVENT_TYPES.find(t=>t.id===ev.type)?.label.split(' ')[0]??'📝'}</div>
+              <div className="text-2xl">{EVENT_TYPES.find(t=>t.id===ev.type)?.label.split(' ')[0]??'🔴'}</div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-slate-800">{ev.title}</p>
                 <p className="text-sm text-slate-500">{formatShort(ev.date)}{ev.time_start?` · ${ev.time_start.substring(0,5)}`:''}{ev.time_end?`–${ev.time_end.substring(0,5)}`:''}</p>
@@ -411,7 +437,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
               <select value={reportForm.booking_id} onChange={e=>setReportForm(f=>({...f,booking_id:e.target.value}))} className={inp}>
                 <option value="">Powiąż ze zleceniem (opcjonalnie)</option>
                 {bookings.map((b:any)=>(
-                  <option key={b.id} value={b.id}>{formatShort(b.scheduled_date)} · {SERVICE_LABELS[b.service_type]??b.service_type}</option>
+                  <option key={b.id} value={b.id}>{formatShort(b.scheduled_date)} · {serviceLabel(b.service_type)}</option>
                 ))}
               </select>
               <textarea value={reportForm.description} onChange={e=>setReportForm(f=>({...f,description:e.target.value}))} placeholder="Opisz sytuację *" rows={4} className={inp+' resize-none'}/>
@@ -444,7 +470,8 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-slate-200 p-5">
               <h3 className="font-semibold text-slate-800 mb-1">Moje dzielnice</h3>
-              <p className="text-sm text-slate-500 mb-4">Zaznacz dzielnice, w których chcesz pracować. System będzie przydzielał Ci zlecenia z tych obszarów.</p>
+              <p className="text-sm text-slate-500 mb-4">Zaznacz dzielnice, w których chcesz pracować. Oferty dostaniesz tylko z tych dzielnic. Brak wyboru oznacza całą Warszawę.</p>
+              {districtsError && <p className="text-sm text-red-600 mb-3">{districtsError}</p>}
               <div className="grid grid-cols-2 gap-2 mb-5">
                 {WARSAW_DISTRICTS.map(d => {
                   const active = districts.includes(d);
@@ -505,7 +532,7 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
               : paidJobs.map((b: any) => (
                 <div key={b.id} className="px-4 py-3 border-b border-slate-50 last:border-0 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-slate-800">{formatShort(b.scheduled_date)} · {SERVICE_LABELS[b.service_type] ?? b.service_type}</p>
+                    <p className="text-sm font-medium text-slate-800">{formatShort(b.scheduled_date)} · {serviceLabel(b.service_type)}</p>
                     <p className="text-xs text-slate-400">{b.address_snapshot?.city}{b.status === 'cancelled' ? ' · odwołane (opłata za późne odwołanie)' : ''}</p>
                   </div>
                   <div className="text-right">
@@ -524,31 +551,59 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
 }
 
 function BookingCard({ booking: b, onAction, loading }: any) {
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
   const status = STATUS_CONFIG[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
   const addr = b.address_snapshot;
+  const active = ['assigned', 'confirmed', 'in_progress'].includes(b.status);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+  const note = String(b.notes ?? '').replace(/\s*\[[^\]]*\]/g, '').trim(); // bez znaczników systemowych
+  const items = CHECKLISTS[b.service_type] ?? CHECKLISTS.standard;
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-semibold text-slate-800">{SERVICE_LABELS[b.service_type]??b.service_type}</p>
+          <p className="font-semibold text-slate-800">{serviceLabel(b.service_type)}</p>
           <p className="text-sm text-slate-500">{formatDate(b.scheduled_date)} · {b.scheduled_time?.substring(0,5)} · {b.duration_hours}h</p>
         </div>
         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.color}`}>{status.label}</span>
       </div>
-      {addr && <div className="flex items-start gap-2 text-sm text-slate-600"><span>📍</span><span>{addr.street}{addr.floor?`, p. ${addr.floor}`:''}, {addr.city}</span></div>}
-      {b.client && (
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <span>👤</span><span>{b.client.full_name}</span>
-          {b.client.phone && <a href={`tel:${b.client.phone}`} className="text-blue-600 ml-1">{b.client.phone}</a>}
+      {addr?.street && (
+        <div className="flex items-start gap-2 text-sm text-slate-600">
+          <span>📍</span>
+          <span>
+            {addr.street}{addr.floor ? `, p./m. ${addr.floor}` : ''}, {[addr.district, addr.city].filter(Boolean).join(', ')}
+            {active && <a href={`https://maps.google.com/?q=${encodeURIComponent(`${addr.street}, ${addr.city}`)}`} target="_blank" rel="noopener noreferrer" className="block text-xs text-[#0E9E7A] font-semibold mt-0.5">Otwórz w Mapach →</a>}
+          </span>
         </div>
       )}
+      {b.details?.access_notes && <div className="flex items-start gap-2 text-sm text-slate-600"><span>🔑</span><span>{b.details.access_notes}</span></div>}
+      {b.details?.client_name && (
+        <div className="flex items-center gap-2 text-sm text-slate-600">
+          <span>👤</span><span>{b.details.client_name}</span>
+          {b.details.client_phone && <a href={`tel:${b.details.client_phone}`} className="text-blue-600 ml-1">{b.details.client_phone}</a>}
+        </div>
+      )}
+      {note && <div className="flex items-start gap-2 text-sm text-slate-600"><span>💬</span><span>{note}</span></div>}
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-green-600">+{Number(b.cleaner_price ?? b.total_price * 0.80).toFixed(2)} zł</p>
+        <p className="text-sm font-semibold text-green-600">+{Number(b.cleaner_price ?? 0).toFixed(2)} zł</p>
         {b.supplies_by_cleaner && <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">Własne środki</span>}
       </div>
-      {b.status==='paid' && <button onClick={()=>onAction(b.id,'confirmed')} disabled={loading} className="w-full py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50">{loading?'...':'✓ Potwierdź zlecenie'}</button>}
-      {b.status==='confirmed' && <button onClick={()=>onAction(b.id,'in_progress')} disabled={loading} className="w-full py-2 bg-[#0E9E7A] text-white rounded-xl text-sm font-semibold hover:bg-[#0c8a6a] disabled:opacity-50">{loading?'...':'▶ Zacznij sprzątanie'}</button>}
-      {b.status==='in_progress' && <button onClick={()=>onAction(b.id,'completed')} disabled={loading} className="w-full py-2 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-900 disabled:opacity-50">{loading?'...':'✓ Oznacz jako ukończone'}</button>}
+      {['assigned', 'confirmed'].includes(b.status) && (b.scheduled_date <= today
+        ? <button onClick={() => onAction(b.id, 'in_progress')} disabled={loading} className="w-full py-2.5 bg-[#0E9E7A] text-white rounded-xl text-sm font-semibold hover:bg-[#0c8a6a] disabled:opacity-50">{loading ? '...' : '▶ Zacznij sprzątanie'}</button>
+        : <p className="text-xs text-slate-400 text-center">Przycisk „Zacznij” pojawi się w dniu wizyty.</p>)}
+      {b.status === 'in_progress' && (
+        <>
+          <div className="space-y-1.5">
+            {items.map((item, i) => (
+              <label key={item} className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" checked={!!checked[i]} onChange={e => setChecked(c => ({ ...c, [i]: e.target.checked }))} className="w-4 h-4 accent-[#0E9E7A]" />
+                <span className={checked[i] ? 'line-through text-slate-400' : ''}>{item}</span>
+              </label>
+            ))}
+          </div>
+          <button onClick={() => onAction(b.id, 'completed')} disabled={loading} className="w-full py-2.5 bg-slate-800 text-white rounded-xl text-sm font-semibold hover:bg-slate-900 disabled:opacity-50">{loading ? '...' : '✓ Oznacz jako ukończone'}</button>
+        </>
+      )}
     </div>
   );
 }

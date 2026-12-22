@@ -1,76 +1,35 @@
 export const dynamic = 'force-dynamic';
-import { cookies } from 'next/headers';
-import { createServerClient } from '@supabase/ssr';
 import { redirect } from 'next/navigation';
+import { createSupabaseServer } from '../../lib/supabase-server';
 import DashboardClient from './DashboardClient';
 
 export default async function DashboardPage() {
-  const cookieStore = cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } }
-  );
+  const supabase = createSupabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
 
-  let profile = null;
-  let bookings = [];
-  let addresses = [];
-  let totalPackageCleanings = 0;
+  const { data: profile } = await supabase.from('profiles').select('id, full_name, role, phone').eq('id', user.id).maybeSingle();
+  if (profile?.role === 'cleaner') redirect('/cleaner');
 
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect('/login');
+  const [{ data: rows }, { data: addresses }, { data: reviews }] = await Promise.all([
+    supabase.from('bookings')
+      .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, cleaner_id')
+      .eq('client_id', user.id).order('scheduled_date', { ascending: false }).limit(50),
+    supabase.from('client_addresses').select('*').eq('client_id', user.id).order('is_default', { ascending: false }),
+    supabase.from('reviews').select('booking_id').eq('client_id', user.id),
+  ]);
 
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('id, full_name, role, phone')
-      .eq('id', user.id)
-      .single();
-
-    if (profileData) {
-      profile = profileData;
-      // Sprzątaczki trafiają do swojego panelu
-      if (profileData.role === 'cleaner') redirect('/cleaner');
-    } else {
-      profile = {
-        id: user.id,
-        full_name: user.user_metadata?.full_name || null,
-        role: user.user_metadata?.role || 'client',
-        phone: user.user_metadata?.phone || null,
-      };
-    }
-  } catch (e) {
-    // redirect() throws — przepuść dalej
-    throw e;
-  }
-
-  try {
-    const { data: { user: bookingUser } } = await supabase.auth.getUser();
-    if (bookingUser) {
-      const { data: bookingsData } = await supabase
-        .from('bookings')
-        .select('id, service_type, scheduled_date, scheduled_time, duration_hours, total_price, status, address_snapshot, created_at, supplies_by_cleaner')
-        .eq('client_id', bookingUser.id)
-        .order('scheduled_date', { ascending: false })
-        .limit(20);
-      bookings = bookingsData || [];
-    }
-  } catch {}
-
-  try {
-    const { data: addressData } = await supabase
-      .from('client_addresses')
-      .select('*')
-      .order('is_default', { ascending: false });
-    addresses = addressData || [];
-  } catch {}
+  // Imiona sprzątaczek z bezpiecznego widoku (bez telefonu)
+  const ids = Array.from(new Set((rows ?? []).map(b => b.cleaner_id).filter(Boolean)));
+  const { data: team } = ids.length ? await supabase.from('public_cleaners').select('id, full_name').in('id', ids) : { data: [] };
+  const bookings = (rows ?? []).map(b => ({ ...b, cleaner: (team ?? []).find(c => c.id === b.cleaner_id) ?? null }));
 
   return (
     <DashboardClient
-      profile={profile}
+      profile={{ full_name: profile?.full_name ?? user.user_metadata?.full_name ?? '' }}
       bookings={bookings}
-      addresses={addresses}
-      packageCleaningsLeft={totalPackageCleanings}
+      addresses={addresses ?? []}
+      reviewedIds={(reviews ?? []).map(r => r.booking_id)}
     />
   );
 }

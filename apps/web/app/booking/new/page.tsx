@@ -1,12 +1,15 @@
 'use client';
 import { useState, useEffect, Suspense } from 'react';
 import { useLang } from '../../../lib/useLang';
+import { LOCALES } from '../../../lib/i18n';
 import { LangSwitcher } from '../../../components/LangSwitcher';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../lib/supabase-client';
 import Image from 'next/image';
 import { CITIES, getDistrictsByCity, getDistrictNames } from '../../../lib/cities';
 import { useSettings } from '../../../lib/useSettings';
+import { norm } from '../../../lib/text';
+import { readPending, clearPending } from '../../../lib/pendingBooking';
 
 const TIME_SLOTS = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 // Stawka, dopłata za dziś i udział sprzątaczki pochodzą z ustawień (panel admina -> Ustawienia)
@@ -23,11 +26,6 @@ function nowWarsaw() {
   const [h, m] = now.toLocaleTimeString('sv-SE', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
   return { date, minutes: h * 60 + m };
 }
-
-const localeMap: Record<string, string> = {
-  pl: 'pl-PL', en: 'en-GB', uk: 'uk-UA', ru: 'ru-RU',
-  de: 'de-DE', es: 'es-ES', fr: 'fr-FR',
-};
 
 function getCalendarDays(year: number, month: number) {
   const firstDay = new Date(year, month, 1);
@@ -78,6 +76,7 @@ function NewBookingPage() {
   const [cleanersLoading, setCleanersLoading] = useState(false);
   const [selectedCleanerId, setSelectedCleanerId] = useState(preferredCleanerIdFromUrl);
   const [district, setDistrict] = useState('');
+  const [notes, setNotes] = useState('');
   const [withdrawalConsent, setWithdrawalConsent] = useState(false);
   // Inline formularz adresu dla nowych klientów
   const [addrForm, setAddrForm] = useState({ label: 'Dom', street: '', city: 'Warszawa', district: '', floor: '', access_notes: '' });
@@ -112,22 +111,19 @@ function NewBookingPage() {
   }, [pkgHours]);
 
   useEffect(() => {
-    // Wczytaj dane z landing page
-    let fromLanding = false;
-    try {
-      const pending = sessionStorage.getItem('pending_booking');
-      if (pending) {
-        const p = JSON.parse(pending);
-        if (p.date) setDate(p.date);
-        if (p.time) setTime(p.time);
-        if (p.hours && !(pkgHours > 0)) setHours(Number(p.hours));
-        if (p.service) setService(p.service);
-        if (p.district) setDistrict(p.district);
-        sessionStorage.removeItem('pending_booking');
-        fromLanding = true;
-        setStep('datetime');
-      }
-    } catch {}
+    // Zamówienie zaczęte na stronie głównej (przed założeniem konta)
+    const p = readPending();
+    clearPending();
+    const fromLanding = !!p && !fromPackage;
+    if (p && fromLanding) {
+      setDate(p.date); setTime(p.time); setHours(Number(p.hours) || 1); setService(p.service);
+      setDistrict(p.district ?? ''); setNotes(p.notes ?? '');
+      setAddrForm(f => ({ ...f, city: p.city || f.city, district: p.district ?? '' }));
+      setStep('datetime');
+    }
+    // "Zamów ponownie" z panelu klienta
+    const again = params.get('service');
+    if (again) { setService(again); setHours(Math.min(12, Math.max(1, Number(params.get('hours')) || 1))); }
 
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.push('/login'); return; }
@@ -137,18 +133,21 @@ function NewBookingPage() {
         .eq('client_id', data.user.id)
         .order('is_default', { ascending: false });
       setAddresses(addrs ?? []);
-      if (addrs?.length) setAddressId(addrs[0].id);
+      // Adres z dzielnicy wybranej na stronie głównej ma pierwszeństwo przed domyślnym
+      const match = p?.district ? addrs?.find((a: any) => norm(a.district) === norm(p.district)) : null;
+      if (addrs?.length) setAddressId((match ?? addrs[0]).id);
+      if (fromLanding && p?.district && addrs?.length && !match) setStep('address');
       // Z landing page przeskakujemy krok adresu; bez zapisanego adresu trzeba go dodać
       else if (fromLanding) setStep('address');
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, router]);
 
   async function loadCleaners() {
     setCleanersLoading(true);
-    const addr = addresses.find(a => a.id === addressId);
     const { data } = await supabase
       .from('public_cleaners')
-      .select('id, full_name, avatar_url, bio, rating, districts')
+      .select('id, full_name, avatar_url, bio, rating, districts, reviews_count')
       .order('rating', { ascending: false });
     setCleaners(data ?? []);
     setCleanersLoading(false);
@@ -156,6 +155,8 @@ function NewBookingPage() {
 
   const selectedAddr = addresses.find(a => a.id === addressId);
   const effDistrict: string = selectedAddr?.district || district;
+  // Tylko osoby, które obsługują dzielnicę klienta (bez wybranych dzielnic = cała Warszawa)
+  const localCleaners = cleaners.filter(c => !c.districts?.length || c.districts.some((d: string) => norm(d) === norm(effDistrict)));
 
   function goToStep(next: Step) {
     if (next === 'cleaner' && cleaners.length === 0) loadCleaners();
@@ -191,7 +192,8 @@ function NewBookingPage() {
     const { data: userData } = await supabase.auth.getUser();
     const addr = addresses.find(a => a.id === addressId);
 
-    const { error: err } = await supabase.from('bookings').insert({
+    // Cenę, adres i status ustala baza (guard_booking_insert); przeglądarka tylko pokazuje klientowi tę samą kwotę
+    const { data: created, error: err } = await supabase.from('bookings').insert({
       client_id: userData.user?.id,
       service_type: service,
       scheduled_date: date,
@@ -201,73 +203,38 @@ function NewBookingPage() {
       cleaner_price: price * cleanerShare,
       status: 'pending_payment',
       supplies_by_cleaner: suppliesOption === 'cleaner',
-      preferred_cleaner_id: selectedCleanerId || null,
+      preferred_cleaner_id: localCleaners.some(c => c.id === selectedCleanerId) ? selectedCleanerId : null,
       address_id: addressId,
-      address_snapshot: addr ? {
-        street: addr.street, city: addr.city,
-        postal_code: addr.postal_code, floor: addr.floor,
-        district: effDistrict || null,
-      } : {},
-    });
+      address_snapshot: { street: addr?.street, city: addr?.city, district: effDistrict },
+      notes: notes.trim() || null,
+    }).select('id').single();
 
-    if (err) { console.error('Booking insert error:', err); setLoading(false); setError(t('book_error')); return; }
-
-    const { data: newBooking } = await supabase
-      .from('bookings')
-      .select('id')
-      .eq('client_id', userData.user?.id)
-      .eq('scheduled_date', date)
-      .eq('scheduled_time', time)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
-
-    // Klient z pakietem (zamówienie nie na dziś) → strona płatności z przyciskiem "Użyj pakietu"
-    if (newBooking?.id) {
-      const { data: pk } = await supabase
-        .from('v_client_package_summary')
-        .select('remaining')
-        .eq('client_id', userData.user?.id)
-        .eq('status', 'active')
-        .eq('hours_per_cleaning', hours);
-      const left = (pk ?? []).reduce((sum: number, x: any) => sum + (x.remaining ?? 0), 0);
-      if (left > 0) {
-        setLoading(false);
-        router.push(`/booking/pay/${newBooking.id}${fromPackage ? '?auto=1' : ''}`);
-        return;
-      }
+    if (err || !created) {
+      console.error('Booking insert error:', err);
+      const m = err?.message ?? '';
+      setError(m.includes('price_changed') ? t('book_price_changed') : /too_late|past_date/.test(m) ? t('book_time_gone') : t('book_error'));
+      setLoading(false);
+      return;
     }
 
-    if (newBooking?.id) {
-      await supabase.from('bookings')
-        .update({ status: 'paid', paid_at: new Date().toISOString() })
-        .eq('id', newBooking.id);
+    // Klient z pakietem o tej długości wybiera na stronie płatności, czy go użyć
+    const { data: pk } = await supabase.from('v_client_package_summary').select('remaining')
+      .eq('client_id', userData.user?.id).eq('status', 'active').eq('hours_per_cleaning', hours);
+    const hasPackage = (pk ?? []).some((x: any) => x.remaining > 0);
 
-      fetch('/api/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'booking_confirmed',
-          data: {
-            email: userData.user?.email,
-            name: userData.user?.user_metadata?.full_name?.split(' ')[0] || 'Kliencie',
-            date, time,
-            address: addr ? `${addr.street}, ${addr.city}` : '',
-            price,
-          },
-        }),
-      }).catch(() => {});
-
-      const { data: { session: sess } } = await supabase.auth.getSession();
-      fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/assign-cleaner`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(sess ? { Authorization: `Bearer ${sess.access_token}` } : {}) },
-        body: JSON.stringify({ bookingId: newBooking.id }),
-      }).catch(() => {});
+    // Tryb testowy: zamówienie bez zapłaty. Po jego wyłączeniu baza odmówi i klient trafi na stronę płatności.
+    const { data: test } = hasPackage ? { data: null } : await supabase.rpc('confirm_test_payment', { p_booking_id: created.id });
+    if (!test?.ok) {
+      router.push(`/booking/pay/${created.id}${hasPackage && fromPackage ? '?auto=1' : ''}`);
+      return;
     }
 
-    setLoading(false);
+    const post = (url: string, body: unknown) =>
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {});
+    post('/api/email', { type: 'booking_confirmed', bookingId: created.id });
+    post('/api/booking/assign', { bookingId: created.id });
     router.push('/dashboard');
+    router.refresh();
   }
 
   async function handleSaveAddress(e: React.FormEvent) {
@@ -315,7 +282,7 @@ function NewBookingPage() {
   }
 
   const selectedCleaner = cleaners.find(c => c.id === selectedCleanerId) ?? null;
-  const locale = localeMap[lang] ?? 'pl-PL';
+  const locale = LOCALES[lang] ?? 'pl-PL';
   const SERVICES = getServices();
 
   return (
@@ -341,7 +308,7 @@ function NewBookingPage() {
             <h2 className="text-xl font-bold text-slate-800 mb-5">{t('book_choose_service')}</h2>
             <div className="space-y-3">
               {SERVICES.map(s => (
-                <button key={s.id} onClick={() => setService(s.id)}
+                <button key={s.id} onClick={() => { setService(s.id); if (!fromPackage) setHours(s.baseHours); }}
                   className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${service === s.id ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                   <span className="text-3xl">{s.emoji}</span>
                   <div className="flex-1">
@@ -436,7 +403,7 @@ function NewBookingPage() {
                     <p className="text-xs text-slate-400 mt-1">{t('book_district_hint')}</p>
                   </div>
                 )}
-                <button onClick={() => setStep('datetime')} className="btn-primary">{t('book_next')}</button>
+                <button onClick={() => setStep('datetime')} disabled={!effDistrict} className="btn-primary disabled:opacity-50">{t('book_next')}</button>
               </div>
             )}
           </div>
@@ -561,13 +528,13 @@ function NewBookingPage() {
                   {selectedCleanerId === '' && <span className="text-[#0E9E7A]">✓</span>}
                 </button>
 
-                {cleaners.length === 0 ? (
+                {localCleaners.length === 0 ? (
                   <p className="text-sm text-slate-400 text-center py-4">{t('book_no_cleaners')}</p>
-                ) : cleaners.map(cl => (
+                ) : localCleaners.map(cl => (
                   <button key={cl.id} onClick={() => setSelectedCleanerId(cl.id)}
                     className={`w-full card p-4 text-left transition-all ${selectedCleanerId === cl.id ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                     <div className="flex items-start gap-4">
-                      <div className="w-14 h-14 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold text-slate-600 flex-shrink-0 overflow-hidden">
+                      <div className="relative w-14 h-14 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold text-slate-600 flex-shrink-0 overflow-hidden">
                         {cl.avatar_url
                           ? <Image src={cl.avatar_url} alt={cl.full_name} fill className="object-cover" sizes="40px" />
                           : cl.full_name?.[0]?.toUpperCase()}
@@ -576,8 +543,9 @@ function NewBookingPage() {
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-semibold text-slate-800">{cl.full_name}</p>
                           <div className="flex items-center gap-1 flex-shrink-0">
-                            <span className="text-yellow-400 text-sm">★</span>
-                            <span className="text-sm font-bold text-slate-700">{cl.rating?.toFixed(1) ?? '5.0'}</span>
+                            {cl.reviews_count > 0
+                              ? <span className="text-sm font-bold text-slate-700"><span className="text-yellow-400">★</span> {Number(cl.rating).toFixed(1)} <span className="font-normal text-slate-400">({cl.reviews_count})</span></span>
+                              : <span className="text-xs text-slate-400">{t('cleaner_new')}</span>}
                           </div>
                         </div>
                         {cl.bio && (
@@ -587,7 +555,7 @@ function NewBookingPage() {
                           <div className="flex flex-wrap gap-1 mt-2">
                             {cl.districts.map((d: string) => (
                               <span key={d} className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                                effDistrict && d.toLowerCase().replace(/[-\s]+/g, ' ') === effDistrict.toLowerCase().replace(/[-\s]+/g, ' ')
+                                norm(d) === norm(effDistrict)
                                   ? 'bg-[#EDF6FF] text-[#13274F]'
                                   : 'bg-slate-100 text-slate-500'
                               }`}>{d}</span>
@@ -661,6 +629,9 @@ function NewBookingPage() {
               </div>
               )}
             </div>
+
+            <label className="block text-sm font-semibold text-slate-700 mb-2">{t('book_notes_label')}</label>
+            <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={1000} className="input-field text-sm resize-none mb-6" />
 
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-800">
               💳 {t('book_payment_info')}
