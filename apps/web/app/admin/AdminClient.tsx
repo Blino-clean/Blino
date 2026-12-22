@@ -250,7 +250,7 @@ export default function AdminClient({
                       <tr key={b.id} className="hover:bg-slate-50 transition-colors">
                         <td className="px-4 py-3 whitespace-nowrap">
                           <p className="font-medium text-slate-800">{fmtDate(b.scheduled_date)}</p>
-                          <p className="text-xs text-slate-400">{b.scheduled_time}</p>
+                          <p className="text-xs text-slate-400">{String(b.scheduled_time ?? '').slice(0, 5)}</p>
                         </td>
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-800">{b.client?.full_name ?? '—'}</p>
@@ -296,7 +296,7 @@ export default function AdminClient({
                     <div className="flex justify-between items-start mb-2">
                       <div>
                         <p className="font-semibold text-slate-800 text-sm">{b.client?.full_name}</p>
-                        <p className="text-xs text-slate-400">{fmtDate(b.scheduled_date)} · {b.scheduled_time}</p>
+                        <p className="text-xs text-slate-400">{fmtDate(b.scheduled_date)} · {String(b.scheduled_time ?? '').slice(0, 5)}</p>
                       </div>
                       <span className={`text-xs font-semibold px-2 py-1 rounded-full ${s.color}`}>{s.label}</span>
                     </div>
@@ -948,6 +948,12 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
   const [saving, setSaving] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState('');
+  const [access, setAccess] = useState<string | null>(null); // kod do domofonu; null = ładuje się
+
+  useEffect(() => {
+    supabase.from('bookings').select('address:client_addresses(access_notes)').eq('id', b.id).maybeSingle()
+      .then(({ data, error: err }) => { if (err) console.error('Adres:', err.message); setAccess((data as any)?.address?.access_notes ?? ''); });
+  }, [supabase, b.id]);
 
   // Zapis zlecenia; błąd zostaje widoczny w okienku
   async function save(updates: Record<string, unknown>): Promise<boolean> {
@@ -1006,10 +1012,11 @@ function BookingModal({ booking: b, cleaners, supabase, onClose, onRefresh }: {
           {/* Info */}
           <div className="bg-slate-50 rounded-xl p-4 space-y-2 text-sm">
             <Row label="Klient" value={b.client?.full_name ?? '—'} />
-            {b.client?.phone && <Row label="Telefon" value={b.client.phone} />}
+            <Row label="Telefon" value={b.client?.phone || 'nie podano'} />
             <Row label="Usługa" value={`${SERVICE_LABELS[b.service_type] ?? b.service_type} · ${b.duration_hours}h`} />
-            <Row label="Data" value={`${new Date(b.scheduled_date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${b.scheduled_time}`} />
+            <Row label="Data" value={`${new Date(b.scheduled_date).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${String(b.scheduled_time ?? '').slice(0, 5)}`} />
             <Row label="Adres" value={b.address_snapshot ? `${b.address_snapshot.street}, ${b.address_snapshot.city}` : '—'} />
+            <Row label="Kod / wejście" value={access === null ? '…' : access || 'nie podano'} />
             {b.notes && <Row label="Notatki" value={b.notes} />}
             <Row label="Kwota" value={`${b.total_price?.toFixed(2)} zł (wypłata: ${b.cleaner_price?.toFixed(2)} zł)`} />
           </div>

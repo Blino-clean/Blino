@@ -553,7 +553,7 @@ function BookingCard({ booking: b, canReview, onReview, onCancel }: {
             {getServiceLabel(b.service_type, t)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
-            {formatDate(b.scheduled_date, lang)} · {b.scheduled_time} · {b.duration_hours}h
+            {formatDate(b.scheduled_date, lang)} · {String(b.scheduled_time ?? '').slice(0, 5)} · {b.duration_hours}h
           </p>
         </div>
         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.color}`}>

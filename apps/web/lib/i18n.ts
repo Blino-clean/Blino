@@ -26,7 +26,7 @@ export const T = {
   spent:{ pl:'wydane', en:'spent', uk:'витрачено', ru:'потрачено', de:'ausgegeben', es:'gastado', fr:'depense' },
   our_team:{ pl:'Nasz zespół', en:'Our team', uk:'Наша команда', ru:'Наша команда', de:'Unser Team', es:'Nuestro equipo', fr:'Notre equipe' },
   see:{ pl:'Zobacz', en:'View', uk:'Дивитись', ru:'Смотреть', de:'Ansehen', es:'Ver', fr:'Voir' },
-  my_addresses:{ pl:'Moje adresy', en:'My addresses', uk:'Мої адреси', ru:'Мои адреса', de:'Meine Adressen', es:'Mis direcciones', fr:'Mes adresses' },
+  my_addresses:{ pl:'Adresy i telefon', en:'Addresses and phone', uk:'Адреси і телефон', ru:'Адреса и телефон', de:'Adressen und Telefon', es:'Direcciones y teléfono', fr:'Adresses et téléphone' },
   manage:{ pl:'Zarządzaj', en:'Manage', uk:'Керувати', ru:'Управлять', de:'Verwalten', es:'Gestionar', fr:'Gerer' },
   logout:{ pl:'Wyloguj', en:'Log out', uk:'Вийти', ru:'Выйти', de:'Abmelden', es:'Cerrar sesion', fr:'Se deconnecter' },
   add_address_first:{ pl:'Dodaj adres przed zamówieniem', en:'Add an address before booking', uk:'Додайте адресу перед замовленням', ru:'Добавьте адрес перед заказом', de:'Adresse vor der Buchung', es:'Anade direccion antes de reservar', fr:'Ajoutez une adresse avant de reserver' },
@@ -153,7 +153,13 @@ export const T = {
   field_email:{ pl:'E-mail', en:'E-mail', uk:'E-mail', ru:'E-mail', de:'E-Mail', es:'E-mail', fr:'E-mail' },
 
   // Addresses page
-  addr_title:{ pl:'Moje adresy', en:'My addresses', uk:'Мої адреси', ru:'Мои адреса', de:'Meine Adressen', es:'Mis direcciones', fr:'Mes adresses' },
+  addr_title:{ pl:'Adresy i telefon', en:'Addresses and phone', uk:'Адреси і телефон', ru:'Адреса и телефон', de:'Adressen und Telefon', es:'Direcciones y teléfono', fr:'Adresses et téléphone' },
+  addr_delete_used:{ pl:'Tego adresu nie można usunąć, bo jest w Twoich zamówieniach.', en:'This address is used in your bookings and cannot be deleted.', uk:'Цю адресу не можна видалити, бо вона є у ваших замовленнях.', ru:'Этот адрес нельзя удалить: он указан в ваших заказах.', de:'Diese Adresse kann nicht gelöscht werden, da sie in Ihren Buchungen verwendet wird.', es:'No se puede eliminar esta dirección porque aparece en tus reservas.', fr:'Cette adresse est utilisée dans vos réservations et ne peut pas être supprimée.' },
+  phone_hint:{ pl:'Sprzątaczka zadzwoni, jeśli nie będzie mogła wejść.', en:'The cleaner will call if they cannot get in.', uk:'Прибиральниця зателефонує, якщо не зможе увійти.', ru:'Уборщица позвонит, если не сможет войти.', de:'Die Reinigungskraft ruft an, falls sie nicht hineinkommt.', es:'La limpiadora llamará si no puede entrar.', fr:'La personne vous appellera si elle ne peut pas entrer.' },
+  phone_invalid:{ pl:'Podaj poprawny numer telefonu, np. 500 000 000.', en:'Enter a valid phone number.', uk:'Вкажіть правильний номер телефону.', ru:'Укажите правильный номер телефона.', de:'Bitte geben Sie eine gültige Telefonnummer ein.', es:'Introduce un número de teléfono válido.', fr:'Indiquez un numéro de téléphone valide.' },
+  access_label:{ pl:'Kod do domofonu / jak wejść (opcjonalnie)', en:'Entry code / how to get in (optional)', uk:'Код домофона / як увійти (необовʼязково)', ru:'Код домофона / как войти (необязательно)', de:'Türcode / Zugang (optional)', es:'Código de entrada / cómo entrar (opcional)', fr:'Code d’entrée / comment entrer (facultatif)' },
+  save:{ pl:'Zapisz', en:'Save', uk:'Зберегти', ru:'Сохранить', de:'Speichern', es:'Guardar', fr:'Enregistrer' },
+  saved:{ pl:'✓ Zapisano', en:'✓ Saved', uk:'✓ Збережено', ru:'✓ Сохранено', de:'✓ Gespeichert', es:'✓ Guardado', fr:'✓ Enregistré' },
   addr_no_addresses:{ pl:'Nie masz jeszcze zapisanych adresów.', en:'You have no saved addresses yet.', uk:'У вас ще немає збережених адрес.', ru:'У вас пока нет сохранённых адресов.', de:'Sie haben noch keine gespeicherten Adressen.', es:'No tienes direcciones guardadas aún.', fr:"Vous n'avez pas encore d'adresses enregistrées." },
   addr_default:{ pl:'domyślny', en:'default', uk:'типовий', ru:'по умолчанию', de:'Standard', es:'predeterminado', fr:'par défaut' },
   addr_floor:{ pl:'Piętro:', en:'Floor:', uk:'Поверх:', ru:'Этаж:', de:'Etage:', es:'Piso:', fr:'Étage:' },

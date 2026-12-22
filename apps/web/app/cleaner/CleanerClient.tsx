@@ -6,6 +6,7 @@ import { LangSwitcher } from '../../components/LangSwitcher';
 import { BlinoLogo } from '../../components/BlinoLogo';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { CHECKLISTS, serviceLabel } from '../../lib/services';
+import { validPhone } from '../../lib/phone';
 import AvailabilityPanel from './AvailabilityPanel';
 import ReviewsTab from './ReviewsTab';
 import LevelCard from './LevelCard';
@@ -39,6 +40,9 @@ function formatShort(d: string) {
 }
 
 const WARSAW_DISTRICTS = getDistrictNames('Warszawa');
+const todayWarsaw = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+/** Termin minął, a sprzątanie nie zostało rozpoczęte. */
+const isOverdue = (b: any) => ['paid', 'assigned', 'confirmed'].includes(b.status) && b.scheduled_date < todayWarsaw();
 
 export default function CleanerClient({ profile, verified = true, bookings, calendarEvents: initEvents, reports: initReports, reviews }: any) {
   const supabase = getSupabaseClient();
@@ -52,6 +56,8 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
   const [districtsSaving, setDistrictsSaving] = useState(false);
   const [districtsSaved, setDistrictsSaved] = useState(false);
   const [districtsError, setDistrictsError] = useState('');
+  const [phone, setPhone] = useState<string>(profile.phone ?? '');
+  const [phoneMsg, setPhoneMsg] = useState('');
   const { t } = useLang();
 
   const [showEventForm, setShowEventForm] = useState(false);
@@ -135,7 +141,10 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
     return `${m}:${s.toString().padStart(2,'0')}`;
   }
 
-  const upcoming = bookings.filter(b => ['pending_payment','paid','assigned','confirmed','in_progress'].includes(b.status));
+  // Kolejność: w toku, potem od najbliższego terminu; zaległe na końcu, żeby nikt nie zaczął ich przez pomyłkę
+  const rank = (b: any) => b.status === 'in_progress' ? 0 : isOverdue(b) ? 2 : 1;
+  const upcoming = bookings.filter(b => ['pending_payment','paid','assigned','confirmed','in_progress'].includes(b.status))
+    .sort((x: any, y: any) => rank(x) - rank(y) || `${x.scheduled_date}${x.scheduled_time}`.localeCompare(`${y.scheduled_date}${y.scheduled_time}`));
   const history = bookings.filter(b => ['completed','cancelled'].includes(b.status));
 
   const now = new Date();
@@ -178,6 +187,13 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
       }).catch(() => {});
     }
     window.location.reload();
+  }
+
+  async function savePhone() {
+    if (!validPhone(phone)) { setPhoneMsg('Podaj poprawny numer telefonu, np. 500 000 000.'); return; }
+    const { error } = await supabase.from('profiles').update({ phone: phone.trim() }).eq('id', profile.id);
+    if (error) console.error('Telefon:', error.message);
+    setPhoneMsg(error ? 'Nie udało się zapisać. Spróbuj ponownie.' : '✓ Zapisano');
   }
 
   async function saveEvent() {
@@ -469,6 +485,16 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
         {tab === 'settings' && (
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-slate-200 p-5">
+              <h3 className="font-semibold text-slate-800 mb-1">Mój telefon</h3>
+              <p className="text-sm text-slate-500 mb-3">Na ten numer wysyłamy SMS-y o zleceniach. Klient go nie widzi.</p>
+              <div className="flex gap-2">
+                <input type="tel" autoComplete="tel" aria-label="Mój telefon" value={phone} maxLength={30} placeholder="+48 500 000 000"
+                  onChange={e => { setPhone(e.target.value); setPhoneMsg(''); }} className={inp + ' min-w-0 flex-1'} />
+                <button onClick={savePhone} className="px-4 rounded-xl bg-[#0E9E7A] text-white text-sm font-semibold">Zapisz</button>
+              </div>
+              {phoneMsg && <p className={`text-sm mt-2 ${phoneMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{phoneMsg}</p>}
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-200 p-5">
               <h3 className="font-semibold text-slate-800 mb-1">Moje dzielnice</h3>
               <p className="text-sm text-slate-500 mb-4">Zaznacz dzielnice, w których chcesz pracować. Oferty dostaniesz tylko z tych dzielnic. Brak wyboru oznacza całą Warszawę.</p>
               {districtsError && <p className="text-sm text-red-600 mb-3">{districtsError}</p>}
@@ -555,7 +581,8 @@ function BookingCard({ booking: b, onAction, loading }: any) {
   const status = STATUS_CONFIG[b.status] ?? { label: b.status, color: 'bg-slate-100 text-slate-600' };
   const addr = b.address_snapshot;
   const active = ['assigned', 'confirmed', 'in_progress'].includes(b.status);
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+  const today = todayWarsaw();
+  const overdue = isOverdue(b);
   const note = String(b.notes ?? '').replace(/\s*\[[^\]]*\]/g, '').trim(); // bez znaczników systemowych
   const items = CHECKLISTS[b.service_type] ?? CHECKLISTS.standard;
   return (
@@ -563,9 +590,9 @@ function BookingCard({ booking: b, onAction, loading }: any) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-slate-800">{serviceLabel(b.service_type)}</p>
-          <p className="text-sm text-slate-500">{formatDate(b.scheduled_date)} · {b.scheduled_time?.substring(0,5)} · {b.duration_hours}h</p>
+          <p className="text-sm text-slate-500">{b.scheduled_date === today && <b className="text-[#0E9E7A]">Dziś · </b>}{formatDate(b.scheduled_date)} · {b.scheduled_time?.substring(0,5)} · {b.duration_hours}h</p>
         </div>
-        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status.color}`}>{status.label}</span>
+        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${overdue ? 'bg-red-100 text-red-700' : status.color}`}>{overdue ? 'Termin minął' : status.label}</span>
       </div>
       {addr?.street && (
         <div className="flex items-start gap-2 text-sm text-slate-600">
@@ -576,13 +603,14 @@ function BookingCard({ booking: b, onAction, loading }: any) {
           </span>
         </div>
       )}
-      {b.details?.access_notes && <div className="flex items-start gap-2 text-sm text-slate-600"><span>🔑</span><span>{b.details.access_notes}</span></div>}
-      {b.details?.client_name && (
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <span>👤</span><span>{b.details.client_name}</span>
-          {b.details.client_phone && <a href={`tel:${b.details.client_phone}`} className="text-blue-600 ml-1">{b.details.client_phone}</a>}
-        </div>
-      )}
+      {active && b.details && (<>
+        <div className="flex items-start gap-2 text-sm text-slate-600"><span>🔑</span>
+          <span>Wejście: {b.details.access_notes || <span className="text-slate-400">klient nie podał kodu</span>}</span></div>
+        <div className="flex items-start gap-2 text-sm text-slate-600"><span>👤</span>
+          <span>{b.details.client_name || 'Klient'} · {b.details.client_phone
+            ? <a href={`tel:${b.details.client_phone}`} className="text-blue-600 font-semibold">{b.details.client_phone}</a>
+            : <span className="text-slate-400">klient nie podał telefonu</span>}</span></div>
+      </>)}
       {note && <div className="flex items-start gap-2 text-sm text-slate-600"><span>💬</span><span>{note}</span></div>}
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-green-600">+{Number(b.cleaner_price ?? 0).toFixed(2)} zł</p>

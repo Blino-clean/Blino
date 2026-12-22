@@ -1,12 +1,13 @@
 'use client';
 export const dynamic = 'force-dynamic';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSupabaseClient } from '../../lib/supabase-client';
 import { useLang } from '../../lib/useLang';
 import { LangSwitcher } from '../../components/LangSwitcher';
 import { CITIES, getDistrictsByCity } from '../../lib/cities';
+import { validPhone } from '../../lib/phone';
 
 type Address = {
   id: string;
@@ -31,6 +32,8 @@ export default function AddressesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
+  const [phone, setPhone] = useState<string | null>(null); // null = jeszcze się ładuje
 
   const availableDistricts = form.city ? getDistrictsByCity(form.city) : [];
 
@@ -48,6 +51,7 @@ export default function AddressesPage() {
       if (!data.user) { router.push('/login'); return; }
       setUserId(data.user.id);
       load(data.user.id);
+      supabase.from('profiles').select('phone').eq('id', data.user.id).maybeSingle().then(({ data: p }) => setPhone(p?.phone ?? ''));
     });
   }, [supabase, router]);
 
@@ -90,7 +94,9 @@ export default function AddressesPage() {
   }
 
   async function handleDelete(id: string) {
-    await supabase.from('client_addresses').delete().eq('id', id);
+    setListError('');
+    const { error: err } = await supabase.from('client_addresses').delete().eq('id', id);
+    if (err) { console.error(err.message); setListError(t('addr_delete_used')); }
     load(userId);
   }
 
@@ -112,6 +118,12 @@ export default function AddressesPage() {
         </div>
       </header>
       <div className="max-w-lg mx-auto px-4 py-6 space-y-3">
+        {phone !== null && (
+          <SaveField label={t('field_phone')} hint={t('phone_hint')} initial={phone} type="tel" placeholder="+48 500 000 000"
+            check={v => validPhone(v) ? '' : t('phone_invalid')}
+            save={async v => !(await supabase.from('profiles').update({ phone: v }).eq('id', userId)).error} />
+        )}
+        {listError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{listError}</div>}
         {addresses.length === 0 && !showForm && (
           <div className="card p-10 text-center">
             <div className="text-4xl mb-3">📍</div>
@@ -139,7 +151,10 @@ export default function AddressesPage() {
               {addr.city}{addr.district ? `, ${addr.district}` : ''}
             </p>
             {addr.floor && <p className="text-xs text-slate-400 mt-0.5">{t('addr_floor')} {addr.floor}</p>}
-            {addr.access_notes && <p className="text-xs text-slate-400 mt-0.5">📝 {addr.access_notes}</p>}
+            <div className="mt-3">
+              <SaveField label={t('access_label')} initial={addr.access_notes ?? ''} plain
+                save={async v => !(await supabase.from('client_addresses').update({ access_notes: v || null }).eq('id', addr.id)).error} />
+            </div>
             {!addr.is_default && (
               <button
                 onClick={() => handleSetDefault(addr.id)}
@@ -250,5 +265,46 @@ export default function AddressesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Pole z własnym przyciskiem „Zapisz”, który pojawia się po zmianie. */
+function SaveField({ label, hint, initial, type = 'text', placeholder, plain, check, save }: {
+  label: string; hint?: string; initial: string; type?: string; placeholder?: string; plain?: boolean;
+  check?: (v: string) => string; save: (v: string) => Promise<boolean>;
+}) {
+  const { t } = useLang();
+  const id = useId();
+  const [value, setValue] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const v = value.trim();
+    const problem = check?.(v) ?? '';
+    if (problem) { setMsg(problem); return; }
+    setBusy(true);
+    const ok = await save(v);
+    setBusy(false);
+    if (ok) { setValue(v); setSaved(v); }
+    setMsg(ok ? 'ok' : t('addr_save_error'));
+  }
+
+  return (
+    <form onSubmit={submit} className={plain ? '' : 'card p-4'}>
+      <label htmlFor={id} className="block text-xs font-semibold text-slate-600 mb-1">{label}</label>
+      <div className="flex gap-2 mb-1">
+        <input id={id} type={type} value={value} placeholder={placeholder} maxLength={300} autoComplete={type === 'tel' ? 'tel' : 'off'}
+          onChange={e => { setValue(e.target.value); setMsg(''); }} className="input-field text-sm min-w-0 flex-1" />
+        {value.trim() !== saved && (
+          <button type="submit" disabled={busy} className="px-4 rounded-xl bg-[#0E9E7A] text-white text-sm font-semibold disabled:opacity-50">{t('save')}</button>
+        )}
+      </div>
+      {msg === 'ok' ? <p className="text-xs text-green-600">{t('saved')}</p>
+        : msg ? <p className="text-xs text-red-600">{msg}</p>
+        : hint ? <p className="text-xs text-slate-400">{hint}</p> : null}
+    </form>
   );
 }

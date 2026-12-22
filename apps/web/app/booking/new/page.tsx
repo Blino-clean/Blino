@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, Suspense } from 'react';
 import { useLang } from '../../../lib/useLang';
+import { validPhone } from '../../../lib/phone';
 import { LOCALES } from '../../../lib/i18n';
 import { LangSwitcher } from '../../../components/LangSwitcher';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -77,6 +78,10 @@ function NewBookingPage() {
   const [selectedCleanerId, setSelectedCleanerId] = useState(preferredCleanerIdFromUrl);
   const [district, setDistrict] = useState('');
   const [notes, setNotes] = useState('');
+  const [phone, setPhone] = useState('');
+  const [savedPhone, setSavedPhone] = useState('');
+  const [phoneError, setPhoneError] = useState(false);
+  const [accessEdits, setAccessEdits] = useState<Record<string, string>>({}); // kod do domofonu, osobno dla każdego adresu
   const [withdrawalConsent, setWithdrawalConsent] = useState(false);
   // Inline formularz adresu dla nowych klientów
   const [addrForm, setAddrForm] = useState({ label: 'Dom', street: '', city: 'Warszawa', district: '', floor: '', access_notes: '' });
@@ -127,6 +132,8 @@ function NewBookingPage() {
 
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.push('/login'); return; }
+      supabase.from('profiles').select('phone').eq('id', data.user.id).maybeSingle()
+        .then(({ data: p }) => { setPhone(p?.phone ?? ''); setSavedPhone(p?.phone ?? ''); });
       const { data: addrs } = await supabase
         .from('client_addresses')
         .select('*')
@@ -155,6 +162,7 @@ function NewBookingPage() {
 
   const selectedAddr = addresses.find(a => a.id === addressId);
   const effDistrict: string = selectedAddr?.district || district;
+  const access: string = accessEdits[addressId] ?? selectedAddr?.access_notes ?? '';
   // Tylko osoby, które obsługują dzielnicę klienta (bez wybranych dzielnic = cała Warszawa)
   const localCleaners = cleaners.filter(c => !c.districts?.length || c.districts.some((d: string) => norm(d) === norm(effDistrict)));
 
@@ -187,9 +195,22 @@ function NewBookingPage() {
     setError('');
     if (!addressId) { setAddrError(''); setStep('address'); return; }
     if (!date || !time) { setError(t('book_error')); return; }
+    if (!validPhone(phone)) { setPhoneError(true); document.getElementById('phone')?.focus(); return; }
 
     setLoading(true);
     const { data: userData } = await supabase.auth.getUser();
+
+    // Telefon i kod do domofonu zobaczy tylko przydzielona sprzątaczka
+    if (phone.trim() !== savedPhone) {
+      const { error: phErr } = await supabase.from('profiles').update({ phone: phone.trim() }).eq('id', userData.user?.id);
+      if (phErr) { console.error('Telefon:', phErr.message); setError(t('book_error')); setLoading(false); return; }
+      setSavedPhone(phone.trim());
+    }
+    if (access.trim() !== (selectedAddr?.access_notes ?? '')) {
+      const { error: acErr } = await supabase.from('client_addresses').update({ access_notes: access.trim() || null }).eq('id', addressId);
+      if (acErr) { console.error('Kod do domofonu:', acErr.message); setError(t('book_error')); setLoading(false); return; }
+    }
+
     const addr = addresses.find(a => a.id === addressId);
 
     // Cenę, adres i status ustala baza (guard_booking_insert); przeglądarka tylko pokazuje klientowi tę samą kwotę
@@ -581,10 +602,6 @@ function NewBookingPage() {
           <div>
             <h2 className="text-xl font-bold text-slate-800 mb-5">{t('book_summary')}</h2>
 
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">{error}</div>
-            )}
-
             <div className="card p-5 space-y-4 mb-6">
               <Row label={t('book_summary_service')} value={SERVICES.find(s => s.id === service)?.label ?? service} />
               <Row label={t('book_summary_address')} value={(() => { const a = addresses.find(a => a.id === addressId); return a ? `${a.street}, ${a.city}` : '—'; })()} />
@@ -630,6 +647,15 @@ function NewBookingPage() {
               )}
             </div>
 
+            <label htmlFor="phone" className="block text-sm font-semibold text-slate-700 mb-2">{t('field_phone')}</label>
+            <input id="phone" type="tel" autoComplete="tel" value={phone} maxLength={30} placeholder="+48 500 000 000"
+              onChange={e => { setPhone(e.target.value); setPhoneError(false); }} className="input-field text-sm" />
+            <p className={`text-xs mt-1 mb-4 ${phoneError ? 'text-red-600' : 'text-slate-400'}`}>{phoneError ? t('phone_invalid') : t('phone_hint')}</p>
+
+            <label htmlFor="access" className="block text-sm font-semibold text-slate-700 mb-2">{t('access_label')}</label>
+            <input id="access" type="text" autoComplete="off" value={access} maxLength={300}
+              onChange={e => setAccessEdits(a => ({ ...a, [addressId]: e.target.value }))} className="input-field text-sm mb-4" />
+
             <label className="block text-sm font-semibold text-slate-700 mb-2">{t('book_notes_label')}</label>
             <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={1000} className="input-field text-sm resize-none mb-6" />
 
@@ -650,6 +676,9 @@ function NewBookingPage() {
               </span>
             </label>
 
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">{error}</div>
+            )}
             <button onClick={handleSubmit} disabled={loading || !withdrawalConsent} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
               {loading ? t('book_confirming') : t('book_confirm')}
             </button>
