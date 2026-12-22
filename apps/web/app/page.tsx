@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { BlinoLogo } from '../components/BlinoLogo';
 import { useRouter } from 'next/navigation';
@@ -335,7 +335,7 @@ const T = {
 
 
 export default function LandingPage() {
-  const { rate: RATE } = useSettings();
+  const { rate: RATE, minHours } = useSettings();
   const router = useRouter();
   const supabase = getSupabaseClient();
 
@@ -367,6 +367,16 @@ export default function LandingPage() {
   const { lang, t: tr } = useLang();
   const [captchaToken, setCaptchaToken] = useState('');
 
+  // Suwak: od minimum dla usługi do 12 godzin
+  const minH = Math.ceil(minHours[service] ?? 1);
+  const MAX_H = 12;
+  useEffect(() => { setHours(h => Math.max(h, minH)); }, [minH]);
+  function pickService(id: string) {
+    setService(id);
+    setHours(Math.max(id === 'standard' ? 2 : 1, Math.ceil(minHours[id] ?? 1)));
+  }
+  // Podpowiedź wg wielkości mieszkania: głębokie i przeprowadzka trwają mniej więcej dwa razy dłużej
+  const hintHours = (h: number) => Math.min(MAX_H, Math.max(minH, ['deep', 'move_in_out'].includes(service) ? 2 * (h + 1) : h));
   const price = hours * RATE;
 
   const AIRBNB_REQS = [
@@ -381,10 +391,10 @@ export default function LandingPage() {
   ];
 
   const SERVICE_INFO = {
-    standard: { title: 'Sprzątanie standardowe', desc: 'Odkurzanie, mycie podłóg, czyszczenie łazienki i kuchni, wycieranie kurzu. Idealne do regularnego utrzymania porządku.', time: '2–4h', best: 'Co tydzień lub co 2 tygodnie' },
-    deep:     { title: 'Sprzątanie głębokie', desc: 'Wszystko co w standardowym + mycie okien, kafelków, sprzętu AGD wewnątrz, szaf, listew. Dokładny reset mieszkania.', time: '4–8h', best: 'Co kilka miesięcy lub sezonowo' },
-    airbnb:   { title: 'Sprzątanie Airbnb', desc: 'Szybki turnaround między gośćmi. Zmiana pościeli, uzupełnienie środków, przygotowanie mieszkania na nowych gości.', time: '1.5–3h', best: 'Po każdym wymeldowaniu' },
-    move_in_out: { title: 'Sprzątanie po przeprowadzce', desc: 'Generalne czyszczenie pustego lub nowego mieszkania. Mycie wszystkich powierzchni, szaf, sprzętów, okien.', time: '4–10h', best: 'Jednorazowo przy przeprowadzce' },
+    standard: { title: 'Sprzątanie standardowe', desc: 'Odkurzanie, mycie podłóg, czyszczenie łazienki i kuchni, wycieranie kurzu. Idealne do regularnego utrzymania porządku.' },
+    deep:     { title: 'Sprzątanie głębokie', desc: 'Wszystko co w standardowym + mycie okien, kafelków, sprzętu AGD wewnątrz, szaf, listew. Dokładny reset mieszkania.' },
+    airbnb:   { title: 'Sprzątanie Airbnb', desc: 'Szybki turnaround między gośćmi. Zmiana pościeli, uzupełnienie środków, przygotowanie mieszkania na nowych gości.' },
+    move_in_out: { title: 'Sprzątanie po przeprowadzce', desc: 'Generalne czyszczenie pustego lub nowego mieszkania. Mycie wszystkich powierzchni, szaf, sprzętów, okien.' },
   };
 
   const services = [
@@ -663,11 +673,11 @@ export default function LandingPage() {
                 <div className="mb-3 bg-slate-50 rounded-xl border border-slate-100 overflow-hidden">
                   <div className="grid grid-cols-2 divide-x divide-y divide-slate-100">
                     {Object.entries(SERVICE_INFO).map(([id, info]) => (
-                      <div key={id} onClick={() => { setService(id); setShowServiceInfo(false); }}
+                      <div key={id} onClick={() => { pickService(id); setShowServiceInfo(false); }}
                         className={`p-3 cursor-pointer hover:bg-[#EDF6FF] transition-colors ${service === id ? 'bg-[#EDF6FF]' : ''}`}>
                         <div className="text-xs font-bold text-[#13274F] mb-0.5">{info.title}</div>
                         <div className="text-xs text-slate-500 leading-relaxed mb-1.5">{info.desc}</div>
-                        <div className="text-xs text-[#0E9E7A] font-semibold">⏱ {info.time}</div>
+                        <div className="text-xs text-[#0E9E7A] font-semibold">⏱ od {(minHours[id] ?? 1).toLocaleString('pl-PL')} godz.</div>
                       </div>
                     ))}
                   </div>
@@ -678,7 +688,7 @@ export default function LandingPage() {
                 {services.map(s => (
                   <button
                     key={s.id}
-                    onClick={() => setService(s.id)}
+                    onClick={() => pickService(s.id)}
                     className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
                       service === s.id
                         ? 'border-[#0E9E7A] bg-[#EDF6FF] text-[#13274F] ring-1 ring-[#0E9E7A]'
@@ -763,19 +773,19 @@ export default function LandingPage() {
               </div>
               <input
                 type="range"
-                min={1}
-                max={8}
+                min={minH}
+                max={MAX_H}
                 step={1}
                 value={hours}
                 onChange={e => setHours(Number(e.target.value))}
                 className="w-full h-2 rounded-full appearance-none cursor-pointer"
                 style={{
-                  background: `linear-gradient(to right, #0E9E7A ${(hours-1)/7*100}%, #e2e8f0 ${(hours-1)/7*100}%)`,
+                  background: `linear-gradient(to right, #0E9E7A ${(hours-minH)/(MAX_H-minH)*100}%, #e2e8f0 ${(hours-minH)/(MAX_H-minH)*100}%)`,
                   accentColor: '#0E9E7A',
                 }}
               />
               <div className="flex justify-between mt-1 mb-3">
-                {[1,2,3,4,5,6,7,8].map(h => (
+                {Array.from({ length: MAX_H - minH + 1 }, (_, i) => minH + i).map(h => (
                   <span key={h} className={`text-xs font-semibold ${hours === h ? 'text-[#0E9E7A]' : 'text-slate-300'}`}>{h}</span>
                 ))}
               </div>
@@ -795,10 +805,10 @@ export default function LandingPage() {
                         <button
                           key={i}
                           type="button"
-                          onClick={() => { setHours(t.hoursHintH[i]); setShowHints(false); }}
-                          className={`text-xs transition-colors ${hours === t.hoursHintH[i] ? 'text-[#0E9E7A] font-bold' : 'text-slate-500 hover:text-[#0E9E7A]'}`}
+                          onClick={() => { setHours(hintHours(t.hoursHintH[i])); setShowHints(false); }}
+                          className={`text-xs transition-colors ${hours === hintHours(t.hoursHintH[i]) ? 'text-[#0E9E7A] font-bold' : 'text-slate-500 hover:text-[#0E9E7A]'}`}
                         >
-                          {t.hoursHintH[i]}h — {label}
+                          {hintHours(t.hoursHintH[i])}h — {label}
                         </button>
                       ))}
                     </div>

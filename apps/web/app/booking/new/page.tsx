@@ -53,7 +53,7 @@ export default function NewBookingPageWrapper() {
 type Step = 'service' | 'address' | 'datetime' | 'cleaner' | 'summary';
 
 function NewBookingPage() {
-  const { rate: RATE, sameDayFee: SAME_DAY_FEE, sameDayLeadMin: SAME_DAY_LEAD_MIN, cleanerShare, suppliesFee: SUPPLIES_FEE } = useSettings();
+  const { rate: RATE, sameDayFee: SAME_DAY_FEE, sameDayLeadMin: SAME_DAY_LEAD_MIN, cleanerShare, suppliesFee: SUPPLIES_FEE, minHours } = useSettings();
   const router = useRouter();
   const params = useSearchParams();
   const supabase = getSupabaseClient();
@@ -103,12 +103,18 @@ function NewBookingPage() {
 
   function getServices() {
     return [
-      { id: 'standard',    label: t('book_service_standard_label'), emoji: '🧹', desc: t('book_service_standard_desc'), baseHours: 1 },
-      { id: 'deep',        label: t('book_service_deep_label'),     emoji: '✨', desc: t('book_service_deep_desc'),     baseHours: 5 },
-      { id: 'airbnb',      label: t('book_service_airbnb_label'),   emoji: '🏠', desc: t('book_service_airbnb_desc'),   baseHours: 3 },
-      { id: 'move_in_out', label: t('book_service_move_label'),     emoji: '📦', desc: t('book_service_move_desc'),     baseHours: 6 },
+      { id: 'standard',    label: t('book_service_standard_label'), emoji: '🧹', desc: t('book_service_standard_desc') },
+      { id: 'deep',        label: t('book_service_deep_label'),     emoji: '✨', desc: t('book_service_deep_desc') },
+      { id: 'airbnb',      label: t('book_service_airbnb_label'),   emoji: '🏠', desc: t('book_service_airbnb_desc') },
+      { id: 'move_in_out', label: t('book_service_move_label'),     emoji: '📦', desc: t('book_service_move_desc') },
     ];
   }
+
+  // Minimalny czas usługi (Ustawienia w panelu admina); dotyczy też zamówień ze strony głównej i „Zamów ponownie”
+  const minH = minHours[service] ?? 1;
+  useEffect(() => {
+    if (!fromPackage) setHours(h => Math.max(h, minH));
+  }, [minH, fromPackage]);
 
   useEffect(() => {
     if (pkgHours > 0) setHours(pkgHours);
@@ -233,7 +239,7 @@ function NewBookingPage() {
     if (err || !created) {
       console.error('Booking insert error:', err);
       const m = err?.message ?? '';
-      setError(m.includes('price_changed') ? t('book_price_changed') : /too_late|past_date/.test(m) ? t('book_time_gone') : t('book_error'));
+      setError(m.includes('price_changed') ? t('book_price_changed') : m.includes('too_short') ? t('book_too_short') : /too_late|past_date/.test(m) ? t('book_time_gone') : t('book_error'));
       setLoading(false);
       return;
     }
@@ -329,12 +335,13 @@ function NewBookingPage() {
             <h2 className="text-xl font-bold text-slate-800 mb-5">{t('book_choose_service')}</h2>
             <div className="space-y-3">
               {SERVICES.map(s => (
-                <button key={s.id} onClick={() => { setService(s.id); if (!fromPackage) setHours(s.baseHours); }}
-                  className={`w-full card p-4 text-left flex items-center gap-4 transition-all ${service === s.id ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
+                <button key={s.id} disabled={fromPackage && minHours[s.id] > pkgHours}
+                  onClick={() => { setService(s.id); if (!fromPackage) setHours(minHours[s.id] ?? 1); }}
+                  className={`disabled:opacity-40 disabled:cursor-not-allowed w-full card p-4 text-left flex items-center gap-4 transition-all ${service === s.id ? 'ring-2 ring-[#0E9E7A]' : ''}`}>
                   <span className="text-3xl">{s.emoji}</span>
                   <div className="flex-1">
                     <p className="font-semibold text-slate-800">{s.label}</p>
-                    <p className="text-sm text-slate-500">{s.desc} · {t('book_summary_duration').toLowerCase()} {s.baseHours}{t('book_summary_hours')}</p>
+                    <p className="text-sm text-slate-500">{s.desc} · {t('from_hours').replace('{h}', (minHours[s.id] ?? 1).toLocaleString(locale))}</p>
                   </div>
                   {service === s.id && <span className="text-[#0E9E7A]">✓</span>}
                 </button>
@@ -509,10 +516,11 @@ function NewBookingPage() {
 
             <p className="text-sm font-semibold text-slate-700 mb-3">{t('hours_label')}</p>
             <div className="card p-4 flex items-center justify-between mb-6">
-              <button disabled={fromPackage} onClick={() => setHours(h => Math.max(1, h - 0.5))}
+              <button disabled={fromPackage || hours <= minH} onClick={() => setHours(h => Math.max(minH, h - 0.5))}
                 className="disabled:opacity-30 w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-xl flex items-center justify-center hover:bg-slate-200">−</button>
               <div className="text-center">
-                <span className="text-2xl font-bold text-slate-800">{hours}{t('book_summary_hours')}</span>
+                <span className="text-2xl font-bold text-slate-800">{hours.toLocaleString(locale)} {t('book_summary_hours')}</span>
+                {!fromPackage && minH > 1 && <p className="text-xs text-slate-400">{t('from_hours').replace('{h}', minH.toLocaleString(locale))}</p>}
                 <p className="text-sm text-[#0E9E7A] font-semibold mt-0.5">{fromPackage ? 'z pakietu (długość ustalona w pakiecie)' : `${price} zł`}</p>
               </div>
               <button disabled={fromPackage} onClick={() => setHours(h => Math.min(12, h + 0.5))}
@@ -641,7 +649,7 @@ function NewBookingPage() {
                   <span className="text-xl font-bold text-[#0E9E7A]">{price.toFixed(2)} zł</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1 text-right">
-                  ({RATE} zł/h × {hours}{t('book_summary_hours')}{suppliesOption === 'cleaner' ? ` + ${SUPPLIES_FEE} zł` : ''}{sameDayFee > 0 ? ` + ${sameDayFee} zł` : ''})
+                  ({RATE} zł/h × {hours.toLocaleString(locale)} {t('book_summary_hours')}{suppliesOption === 'cleaner' ? ` + ${SUPPLIES_FEE} zł` : ''}{sameDayFee > 0 ? ` + ${sameDayFee} zł` : ''})
                 </p>
               </div>
               )}

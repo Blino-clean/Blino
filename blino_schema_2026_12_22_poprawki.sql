@@ -33,6 +33,7 @@ begin
      or new.duration_hours * 2 <> floor(new.duration_hours * 2) then
     raise exception 'invalid_hours';
   end if;
+  if new.duration_hours < app_setting('min_hours_' || new.service_type::text, 1) then raise exception 'too_short'; end if;
   if v_start < now() or new.scheduled_date > v_today + 365 then raise exception 'past_date'; end if;
   if new.scheduled_date = v_today
      and v_start < now() + make_interval(mins => (app_setting('same_day_min_hours', 2) * 60)::int - 5) then
