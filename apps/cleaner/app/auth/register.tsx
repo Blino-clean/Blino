@@ -55,7 +55,7 @@ export default function CleanerRegisterScreen() {
           <Text style={styles.sub}>Zarabiaj na swoich warunkach. Ty wybierasz zlecenia.</Text>
 
           <View style={styles.infoBox}>
-            <Text style={styles.infoText}>💰 Zarabiasz 82% wartości każdego zlecenia</Text>
+            <Text style={styles.infoText}>💰 Zarabiasz 80% wartości każdego zlecenia</Text>
             <Text style={styles.infoText}>📅 Sam/a decydujesz o dostępności</Text>
             <Text style={styles.infoText}>📱 Wszystko przez aplikację</Text>
           </View>

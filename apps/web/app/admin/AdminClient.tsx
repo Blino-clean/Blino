@@ -335,7 +335,7 @@ export default function AdminClient({
               <h3 className="font-bold text-slate-800 mb-4">Ten miesiąc — podsumowanie</h3>
               <div className="space-y-3">
                 <FinRow label="Przychód brutto" value={fmt(stats.monthRevenue)} />
-                <FinRow label="Wypłaty sprzątaczek (82%)" value={fmt(stats.monthPayout)} color="text-orange-600" />
+                <FinRow label="Wypłaty sprzątaczek" value={fmt(stats.monthPayout)} color="text-orange-600" />
                 <FinRow label="Prowizja Blino (18%)" value={fmt(stats.monthCommission)} color="text-green-600" bold />
               </div>
             </div>
@@ -349,7 +349,7 @@ export default function AdminClient({
               <table className="w-full text-sm">
                 <thead className="bg-slate-50">
                   <tr>
-                    {['Sprzątaczka', 'Zlecenia', 'Zarobek (82%)'].map(h => (
+                    {['Sprzątaczka', 'Zlecenia', 'Zarobek'].map(h => (
                       <th key={h} className="text-left text-xs font-semibold text-slate-500 px-5 py-3">{h}</th>
                     ))}
                   </tr>

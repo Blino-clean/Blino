@@ -4,7 +4,7 @@ import { getSupabaseClient } from './supabase-client';
 
 // Ustawienia firmy edytowane w panelu admina (tabela app_settings).
 // Wartości domyślne obowiązują, dopóki ustawienia się nie wczytają albo gdy tabeli jeszcze nie ma.
-export const DEFAULT_SETTINGS = { rate: 75, sameDayFee: 30, sameDayLeadMin: 120, cleanerShare: 0.82, suppliesFee: 20, disc5: 0.05, disc10: 0.08, disc20: 0.11 };
+export const DEFAULT_SETTINGS = { rate: 75, sameDayFee: 30, sameDayLeadMin: 120, cleanerShare: 0.80, suppliesFee: 20, disc5: 0.05, disc10: 0.08, disc20: 0.11 };
 
 export function useSettings() {
   const [s, setS] = useState(DEFAULT_SETTINGS);

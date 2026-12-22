@@ -131,9 +131,9 @@ export default function CleanerClient({ profile, verified = true, bookings, cale
   const history = bookings.filter(b => ['completed','cancelled'].includes(b.status));
 
   const now = new Date();
-  // Zarobek ze zlecenia: ukończone = cleaner_price (awaryjnie 82% ceny); odwołane z opłatą = cleaner_price (część opłaty)
+  // Zarobek ze zlecenia: ukończone = cleaner_price (awaryjnie 80% ceny); odwołane z opłatą = cleaner_price (część opłaty)
   const earnOf = (b: any) => b.status === 'completed'
-    ? Number(b.cleaner_price ?? b.total_price * 0.82)
+    ? Number(b.cleaner_price ?? b.total_price * 0.80)
     : Number(b.cleaner_price ?? 0);
   const paidJobs = bookings
     .filter((b: any) => b.status === 'completed' || (b.status === 'cancelled' && Number(b.cleaner_price ?? 0) > 0))
@@ -543,7 +543,7 @@ function BookingCard({ booking: b, onAction, loading }: any) {
         </div>
       )}
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-green-600">+{Number(b.cleaner_price ?? b.total_price * 0.82).toFixed(2)} zł</p>
+        <p className="text-sm font-semibold text-green-600">+{Number(b.cleaner_price ?? b.total_price * 0.80).toFixed(2)} zł</p>
         {b.supplies_by_cleaner && <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">Własne środki</span>}
       </div>
       {b.status==='paid' && <button onClick={()=>onAction(b.id,'confirmed')} disabled={loading} className="w-full py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50">{loading?'...':'✓ Potwierdź zlecenie'}</button>}
